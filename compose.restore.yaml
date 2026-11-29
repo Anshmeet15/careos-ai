@@ -1,0 +1,8 @@
+# Restore rehearsal services share a single internal network.
+services:
+  backend:
+    networks: !override [private]
+  frontend:
+    networks: [private]
+  client:
+    networks: [private]

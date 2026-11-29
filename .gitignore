@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+!.env.rehearsal.example
+/.careos-local/
 
 # Python environments and generated files
 .venv/

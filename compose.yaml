@@ -1,47 +1,87 @@
+name: careos-rebuild
+x-local-logging: &local-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 services:
   db:
     image: postgres:17
+    logging: *local-logging
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    networks: [private]
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env.rebuild}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.rebuild}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.rebuild}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: 5s
+      interval: 3s
       timeout: 3s
-      retries: 15
-
+      retries: 20
   backend:
-    build: ./backend
-    env_file: .env
+    logging: *local-logging
+    build:
+      context: ./backend
+      target: backend
+    networks: [default, private]
+    env_file: .env.rebuild
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec python manage.py runserver 0.0.0.0:8000 --noreload"]
+    volumes:
+      - django-static:/srv/django-static
+      - documents:/var/lib/careos/documents
     depends_on:
       db:
         condition: service_healthy
-    command: >
-      sh -c "python manage.py migrate --noinput &&
-      exec python manage.py runserver 0.0.0.0:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/', timeout=3).close()"]
-      interval: 5s
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready/', timeout=3)"]
+      interval: 3s
       timeout: 4s
-      retries: 12
-
-  frontend:
-    build: ./frontend
-    environment:
-      API_PROXY_TARGET: http://backend:8000
-    ports:
-      - "127.0.0.1:${CAREOS_FRONTEND_PORT:-5173}:5173"
+      retries: 20
+  redis:
+    logging: *local-logging
+    image: redis:7.4-alpine
+    networks: [private]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  worker:
+    logging: *local-logging
+    build:
+      context: ./backend
+      target: worker
+    env_file: .env.rebuild
+    networks: [private]
+    volumes:
+      - documents:/var/lib/careos/documents:ro
+    command: ["celery", "-A", "config", "worker", "--loglevel=WARNING", "--concurrency=1", "--without-gossip", "--without-mingle"]
     depends_on:
       backend:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(response => { if (!response.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
-      interval: 5s
-      timeout: 4s
-      retries: 12
-
+      redis:
+        condition: service_healthy
+  frontend:
+    logging: *local-logging
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${CAREOS_REBUILD_PORT:-15175}:80"
+    volumes:
+      - django-static:/srv/django-static:ro
+    depends_on:
+      backend:
+        condition: service_healthy
 volumes:
   postgres-data:
+  django-static:
+  documents:
+  redis-data:
+networks:
+  private:
+    internal: true

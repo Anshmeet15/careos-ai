@@ -1,0 +1,24 @@
+# Use with a separate project name and an isolated synthetic database.
+services:
+  backend:
+    environment:
+      DJANGO_EXTRA_HOSTS: frontend
+      CAREOS_TIMING: "true"
+  worker:
+    environment:
+      CAREOS_TIMING: "true"
+  frontend:
+    ports: !reset []
+  client:
+    profiles: [rehearsal]
+    build:
+      context: ./backend
+      target: backend
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./ops:/rehearsal:ro
+    depends_on:
+      - frontend
+networks:
+  default:
+    internal: true

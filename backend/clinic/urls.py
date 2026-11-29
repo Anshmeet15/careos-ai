@@ -1,0 +1,46 @@
+from django.urls import path
+
+from . import documents, inpatient, inventory, laboratory, pharmacy, views, workflow
+
+scope = "organizations/<int:organization_id>/facilities/<int:facility_id>/"
+
+urlpatterns = [
+    path("health/", views.health),
+    path("ready/", views.readiness),
+    path("auth/session/", views.session),
+    path("auth/login/", views.sign_in),
+    path("auth/logout/", views.sign_out),
+    path("facilities/", views.facilities),
+    path(scope + "workspace/", views.workspace),
+    path(scope + "audit/", views.audit_history),
+    path(scope + "staff/", workflow.staff),
+    path(scope + "departments/", workflow.department),
+    path(scope + "patients/", workflow.patient),
+    path(scope + "patient-search/", workflow.search),
+    path(scope + "doctors/", workflow.doctors),
+    path(scope + "appointments/", workflow.appointments),
+    path(scope + "appointments/<int:visit_id>/change/", workflow.change_visit),
+    path(scope + "appointments/<int:visit_id>/note/", workflow.notes),
+    path(scope + "appointments/<int:visit_id>/sign/", workflow.sign),
+    path(scope + "appointments/<int:visit_id>/bill/", workflow.billing),
+    path(scope + "dashboard/", workflow.dashboard),
+    path(scope + "laboratory/orders/", laboratory.orders),
+    path(scope + "laboratory/orders/<int:order_id>/result/", laboratory.result),
+    path(scope + "laboratory/orders/<int:order_id>/review/", laboratory.review),
+    path(scope + "pharmacy/medicines/", pharmacy.catalog),
+    path(scope + "pharmacy/medicines/<int:medicine_id>/movements/", pharmacy.movement),
+    path(scope + "pharmacy/visits/", pharmacy.visits),
+    path(scope + "pharmacy/history/", pharmacy.history),
+    path(scope + "inventory/supplies/", inventory.supplies),
+    path(scope + "inventory/supplies/<int:supply_id>/movements/", inventory.movement),
+    path(scope + "inventory/history/", inventory.history),
+    path(scope + "inpatient/beds/", inpatient.beds),
+    path(scope + "inpatient/visits/", inpatient.visits),
+    path(scope + "inpatient/admissions/", inpatient.admissions),
+    path(scope + "inpatient/admissions/<int:admission_id>/change/", inpatient.change),
+    path(scope + "documents/patient-lookup/", documents.lookup),
+    path(scope + "documents/patients/<int:patient_id>/", documents.collection),
+    path(scope + "documents/patients/<int:patient_id>/<int:attachment_id>/", documents.detail),
+    path(scope + "documents/patients/<int:patient_id>/<int:attachment_id>/retry/", documents.retry),
+    path(scope + "documents/patients/<int:patient_id>/<int:attachment_id>/original/", documents.original),
+]

@@ -1,18 +1,11 @@
 {
-  "name": "careos-ai-frontend",
-  "version": "0.1.0",
+  "name": "careos-dashboard",
   "private": true,
-  "type": "module",
+  "version": "0.1.0",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --minify --outdir=dist && node -e \"require('node:fs').copyFileSync('index.html','dist/index.html')\"",
+    "start": "esbuild src/main.tsx --bundle --outdir=dist --servedir=dist --serve=127.0.0.1:15174"
   },
-  "dependencies": {
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
-    "vite": "7.3.8"
-  }
+  "dependencies": { "react": "19.2.7", "react-dom": "19.2.7" },
+  "devDependencies": { "@types/react": "19.2.18", "@types/react-dom": "19.2.3", "esbuild": "0.25.12", "typescript": "5.9.3" }
 }
