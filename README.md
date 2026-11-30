@@ -55,6 +55,12 @@ In **Inventory**, facility administrators and Inventory staff add general suppli
 
 In **Beds & IPD**, facility administrators and Inpatient desk staff configure wards and beds, admit a patient from a checked-in visit, transfer to an available bed and record discharge. Availability updates after each action. Discharge summaries, clinical discharge authorization rules and inpatient charges remain pending pilot decisions.
 
+In **Insurance**, facility administrators and Insurance desk staff record patient coverage and track one claim per bill. Enter a submission reference after submitting externally, then record the insurer's decision. Claim tracking leaves existing cash receipts and bill totals unchanged. Eligibility verification, insurer integration, partial approvals and settlements remain pending pilot decisions.
+
+In **Reports**, facility administrators can select an inclusive IST date range for appointment, billing, lab, dispensing, supply issue, admission, discharge and claim totals. Beds and stock availability show the current facility snapshot. Reports show aggregates and are scoped to the selected facility.
+
 See the [offline LAN and restore rehearsal](docs/local-recovery.md) and [local performance results](docs/local-performance.md) for the isolated verification commands and measured limits.
+
+The [local handoff guide](docs/local-handoff.md) lists startup and shutdown commands, staff access and current module coverage.
 
 To review the synthetic reference design separately, visit `http://127.0.0.1:15175/?preview=1`. Pilot-specific registration fields, duplicate-patient rules, currency and receipt format are pending. Translation and additional hospital modules require their own approved steps.

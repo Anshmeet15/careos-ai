@@ -3,7 +3,7 @@ import { Icon, type IconName } from "./icons";
 import { post, useResource } from "./live";
 import { Documents } from "./documents";
 
-export type ClinicPage = "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient";
+export type ClinicPage = "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports";
 type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string };
 type Patient = { id: number; name: string; birth_date: string };
 type Department = { id: number; name: string };
@@ -25,6 +25,7 @@ const roles = [
   ["admin", "Administrator"], ["reception", "Reception"], ["doctor", "Doctor"],
   ["clinician_reviewer", "Clinician reviewer"], ["billing", "Billing"], ["lab_tech", "Lab technician"], ["pharmacy", "Pharmacy"], ["inventory", "Inventory"],
   ["inpatient", "Inpatient desk"],
+  ["insurance", "Insurance desk"],
 ];
 
 export function Form({ label, submit, children, disabled, reset }: {

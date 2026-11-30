@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import documents, inpatient, inventory, laboratory, pharmacy, views, workflow
+from . import documents, inpatient, insurance, inventory, laboratory, pharmacy, reports, views, workflow
 
 scope = "organizations/<int:organization_id>/facilities/<int:facility_id>/"
 
@@ -38,6 +38,12 @@ urlpatterns = [
     path(scope + "inpatient/visits/", inpatient.visits),
     path(scope + "inpatient/admissions/", inpatient.admissions),
     path(scope + "inpatient/admissions/<int:admission_id>/change/", inpatient.change),
+    path(scope + "insurance/patient-search/", insurance.patient_search),
+    path(scope + "insurance/coverage/", insurance.coverage),
+    path(scope + "insurance/bills/", insurance.bills),
+    path(scope + "insurance/claims/", insurance.claims),
+    path(scope + "insurance/claims/<int:claim_id>/status/", insurance.change),
+    path(scope + "reports/summary/", reports.summary),
     path(scope + "documents/patient-lookup/", documents.lookup),
     path(scope + "documents/patients/<int:patient_id>/", documents.collection),
     path(scope + "documents/patients/<int:patient_id>/<int:attachment_id>/", documents.detail),

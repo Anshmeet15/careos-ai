@@ -44,6 +44,7 @@ class RoleAssignment(models.Model):
         PHARMACY = "pharmacy", "Pharmacy"
         INVENTORY = "inventory", "Inventory"
         INPATIENT = "inpatient", "Inpatient desk"
+        INSURANCE = "insurance", "Insurance desk"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
@@ -53,7 +54,7 @@ class RoleAssignment(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "facility", "role"], name="unique_facility_user_role"),
             models.CheckConstraint(condition=models.Q(role__in=[
-                "admin", "reception", "doctor", "clinician_reviewer", "billing", "lab_tech", "pharmacy", "inventory", "inpatient",
+                "admin", "reception", "doctor", "clinician_reviewer", "billing", "lab_tech", "pharmacy", "inventory", "inpatient", "insurance",
             ]), name="valid_facility_role"),
         ]
 
@@ -184,6 +185,30 @@ class Admission(models.Model):
             models.UniqueConstraint(fields=["patient"], condition=models.Q(discharged_at__isnull=True),
                                     name="unique_active_patient_admission"),
         ]
+
+
+class Coverage(models.Model):
+    patient = models.ForeignKey("Patient", on_delete=models.PROTECT)
+    payer = models.CharField(max_length=120)
+    member_number = models.CharField(max_length=80)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["patient", "payer", "member_number"], name="unique_patient_coverage")]
+
+
+class InsuranceClaim(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft"
+        SUBMITTED = "submitted"
+        APPROVED = "approved"
+        DENIED = "denied"
+
+    bill = models.OneToOneField("Bill", on_delete=models.PROTECT)
+    coverage = models.ForeignKey(Coverage, on_delete=models.PROTECT)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    reference = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 # Register the workflow models with Django's app registry.

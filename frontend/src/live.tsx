@@ -5,6 +5,8 @@ import { Laboratory } from "./laboratory";
 import { Pharmacy } from "./pharmacy";
 import { Inventory } from "./inventory";
 import { Inpatient } from "./inpatient";
+import { Insurance } from "./insurance";
+import { Reports } from "./reports";
 
 type Session = { username: string | null; csrfToken: string };
 type Facility = { id: number; name: string; organizationId: number; organization: string };
@@ -157,6 +159,7 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
     clinician_reviewer: "Clinician reviewer", billing: "Billing", lab_tech: "Lab technician", pharmacy: "Pharmacy",
     inventory: "Inventory",
     inpatient: "Inpatient desk",
+    insurance: "Insurance desk",
   };
   const roles = workspace.value?.roles ?? [];
   const links = [
@@ -171,6 +174,8 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
     ["pharmacy", "Pharmacy", "pill", roles.includes("pharmacy")],
     ["inventory", "Inventory", "box", isAdmin || roles.includes("inventory")],
     ["inpatient", "Beds & IPD", "bed", isAdmin || roles.includes("inpatient")],
+    ["insurance", "Insurance", "file", isAdmin || roles.includes("insurance")],
+    ["reports", "Reports", "bars", isAdmin],
     ["documents", "Documents", "file", roles.some((role) => ["reception", "doctor", "clinician_reviewer"].includes(role))],
     ["setup", "Facility Setup", "box", isAdmin],
     ["audit", "Audit History", "file", isAdmin],
@@ -222,7 +227,9 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
         {scope && workspace.value && page === "pharmacy" && <Pharmacy key={scope} scope={scope} />}
         {scope && workspace.value && page === "inventory" && <Inventory key={scope} scope={scope} departments={workspace.value.departments} />}
         {scope && workspace.value && page === "inpatient" && <Inpatient key={scope} scope={scope} />}
-        {scope && workspace.value && page !== "audit" && page !== "laboratory" && page !== "pharmacy" && page !== "inventory" && page !== "inpatient" && <ClinicFlow key={scope + page + (navigation.intent ?? "")}
+        {scope && workspace.value && page === "insurance" && <Insurance key={scope} scope={scope} />}
+        {scope && workspace.value && page === "reports" && <Reports key={scope} scope={scope} />}
+        {scope && workspace.value && !["audit", "laboratory", "pharmacy", "inventory", "inpatient", "insurance", "reports"].includes(page) && <ClinicFlow key={scope + page + (navigation.intent ?? "")}
           scope={scope} page={page} intent={navigation.intent} roles={roles} departments={workspace.value.departments}
           open={open} revision={revision} refresh={() => refresh((value) => value + 1)} leave={leave} setDirty={setDirty} />}
         {isAdmin && page === "audit" && <section id="audit" className="panel queue live-panel">

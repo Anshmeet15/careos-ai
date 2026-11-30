@@ -150,6 +150,11 @@ button.nav-item.current { background: #006a62; }
 .clinic-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
 .clinic-form label, .clinic-columns label, .panel > label { display: grid; gap: 4px; font-weight: 600; }
 .appointment-date-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 10px; }
+.report-period { margin: 16px 0; }
+.report-values { margin: 0; }
+.report-values div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.report-values div + div { border-top: 1px solid #dce4ed; }
+.report-values dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .clinic-form :is(input,select,textarea), .panel > label select {
   width: 100%; min-width: 0; padding: 8px 10px; font: inherit;
   border: 1px solid #8999ad; border-radius: 7px; background: white;
