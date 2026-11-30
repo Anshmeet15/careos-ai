@@ -1,0 +1,41 @@
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Frontend build and PostgreSQL tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: careos-ci
+      CAREOS_REBUILD_PORT: "15175"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create disposable test configuration
+        run: |
+          sed -e "s/replace-with-a-random-local-secret/$(openssl rand -hex 32)/" \
+              -e "s/replace-with-a-random-database-password/$(openssl rand -hex 24)/" \
+              .env.example > .env.rebuild
+      - name: Build frontend and start backend with PostgreSQL
+        run: docker compose --env-file .env.rebuild up --build --detach --wait --wait-timeout 120 frontend
+      - name: Check Django, migrations, and tests
+        run: |
+          docker compose --env-file .env.rebuild exec -T backend python manage.py check
+          docker compose --env-file .env.rebuild exec -T backend python manage.py makemigrations --check --dry-run
+          docker compose --env-file .env.rebuild exec -T backend python manage.py test
+      - name: Verify frontend and same-origin API
+        run: |
+          BASE_URL="http://127.0.0.1:$CAREOS_REBUILD_PORT"
+          curl --retry 5 --retry-connrefused --max-time 10 -fsS "$BASE_URL/" | grep -F "CareOS AI"
+          curl --max-time 10 -fsS "$BASE_URL/api/v1/health/" | python3 -c 'import json, sys; assert json.load(sys.stdin)["status"] == "ok"'
+          curl --max-time 10 -fsS "$BASE_URL/api/v1/ready/" | python3 -c 'import json, sys; assert json.load(sys.stdin)["database"] == "ok"'
+      - name: Show test service logs on failure
+        if: failure()
+        run: docker compose --env-file .env.rebuild logs --no-color
+      - name: Stop disposable test services
+        if: always()
+        run: docker compose --env-file .env.rebuild down --volumes
