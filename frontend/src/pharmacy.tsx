@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { post, useResource } from "./live";
 import { Data, Form } from "./workflow";
 
 type Medicine = { id: number; name: string; stock: number };
 type Visit = { id: number; patient__name: string };
-type Movement = { id: number; medicine: string; visit: number | null; patient: string | null; quantity: number; remaining: number; created_at: string };
+type Movement = { id: number; medicine_id: number; returned_from: number | null; medicine: string; visit: number | null; patient: string | null; quantity: number; remaining: number; created_at: string };
 
 function StockForm({ path, visit, medicine, refresh }: {
   path: string; visit?: Visit[]; medicine: Medicine; refresh: () => void;
@@ -34,12 +34,60 @@ function StockForm({ path, visit, medicine, refresh }: {
   </Form>;
 }
 
+type Batch = { id: number; medicine_id: number; lot: string; expires_on: string; stock: number };
+type Prescription = { id: number; visit_id: number; visit__patient__name: string; medicine_id: number; quantity: number };
+type Stock = { medicines: Medicine[]; batches: Batch[] };
+
+export function Prescribe({ scope, visit, refresh }: { scope: string; visit: number; refresh: () => void }) {
+  const stock = useResource<Stock>(scope + "pharmacy/stock/");
+  return <Data state={stock}>{({ medicines }) => <Form label="Record prescription" reset
+    disabled={!medicines.length} submit={async (data) => {
+      await post(scope + "pharmacy/prescriptions/", { visit, ...Object.fromEntries(data) });
+      refresh(); return "Prescription recorded.";
+    }}>
+    <label>Medicine<select name="medicine" required><option value="">Select medicine</option>
+      {medicines.map((medicine) => <option key={medicine.id} value={medicine.id}>{medicine.name}</option>)}</select></label>
+    <label>Prescribed quantity<input type="number" min={1} max={1000000} name="quantity" required /></label>
+    <label>Clinician instructions<input name="instructions" maxLength={500} required /></label>
+  </Form>}</Data>;
+}
+
+export function MedicineInventory({ scope, revision }: { scope: string; revision: number }) {
+  const stock = useResource<Stock>(scope + "pharmacy/stock/", revision);
+  return <section className="panel workflow-settings"><h2>Medicine inventory</h2>
+    <Data state={stock}>{({ medicines, batches }) => medicines.length ? <div className="clinic-table-wrap">
+      <table className="desk-table"><thead><tr><th scope="col">Medicine</th><th scope="col">Total stock</th><th scope="col">Batches and expiry</th></tr></thead>
+        <tbody>{medicines.map((medicine) => <tr key={medicine.id}><td>{medicine.name}</td><td>{medicine.stock}</td>
+          <td>{batches.filter((batch) => batch.medicine_id === medicine.id).map((batch) => <div key={batch.id}>
+            {batch.lot} · {batch.stock} units · expires {batch.expires_on}
+          </div>)}</td></tr>)}</tbody>
+      </table></div> : <p>No medicines have been entered.</p>}</Data>
+  </section>;
+}
+
+function TrackedMovement({ path, label, children, refresh }: {
+  path: string; label: string; children?: ReactNode; refresh: () => void;
+}) {
+  const key = useRef("");
+  return <Form label={label} reset submit={async (data) => {
+    if (!key.current) key.current = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, "0")).join("");
+    await post(path, { ...Object.fromEntries(data), request_id: key.current });
+    key.current = ""; refresh(); return "Stock movement recorded.";
+  }}>
+    {children}
+    <label>Quantity<input name="quantity" type="number" min={1} max={1000000} required /></label>
+  </Form>;
+}
+
 export function Pharmacy({ scope }: { scope: string }) {
   const root = scope + "pharmacy/";
   const [revision, update] = useState(0);
   const [selected, select] = useState(0);
   const catalog = useResource<Medicine[]>(root + "medicines/", revision);
   const visits = useResource<Visit[]>(root + "visits/", revision);
+  const tracked = useResource<Stock>(root + "stock/", revision);
+  const prescriptions = useResource<Prescription[]>(root + "prescriptions/", revision);
   const history = useResource<Movement[]>(root + "history/", revision);
   const refresh = () => update((value) => value + 1);
   return <>
@@ -62,6 +110,31 @@ export function Pharmacy({ scope }: { scope: string }) {
         <h2>{item.name}</h2>
         <h3>Receive stock</h3>
         <StockForm medicine={item} path={root + "medicines/" + item.id + "/movements/"} refresh={refresh} />
+        <TrackedMovement path={root + `medicines/${item.id}/movements/`} label="Receive a batch" refresh={refresh}>
+          <label>Batch or lot<input name="lot" required maxLength={80} /></label>
+          <label>Expiry date<input name="expires_on" type="date" required /></label>
+        </TrackedMovement>
+        <h3>Dispense against a prescription</h3>
+        <TrackedMovement path={root + `medicines/${item.id}/movements/`} label="Dispense from batch" refresh={refresh}>
+          <label>Prescription<select name="prescription" required>
+            <option value="">Choose prescription</option>
+            {prescriptions.value?.filter((row) => row.medicine_id === item.id).map((row) => <option key={row.id} value={row.id}>
+              {row.visit__patient__name} · V-{row.visit_id} · {row.quantity} prescribed
+            </option>)}
+          </select></label>
+          <label>Batch<select name="batch" required><option value="">Choose batch</option>
+            {tracked.value?.batches.filter((batch) => batch.medicine_id === item.id).map((batch) =>
+              <option key={batch.id} value={batch.id}>{batch.lot} · {batch.stock} units · {batch.expires_on}</option>)}
+          </select></label>
+        </TrackedMovement>
+        <h3>Record a return</h3>
+        <TrackedMovement path={root + `medicines/${item.id}/movements/`} label="Record return" refresh={refresh}>
+          <label>Dispensing record<select name="returned_from" required><option value="">Choose dispensing record</option>
+            {history.value?.filter((row) => row.medicine_id === item.id && row.visit && !row.returned_from).map((row) =>
+              <option key={row.id} value={row.id}>V-{row.visit} · {row.patient} · {row.quantity} dispensed</option>)}
+          </select></label>
+          <label className="check-control"><input name="restock" type="checkbox" value="true" /> Return to available stock</label>
+        </TrackedMovement>
         <h3>Dispense to a patient visit</h3>
         <Data state={visits}>{(rows) => <>
           {!rows.length && <p role="status">No signed visits are available.</p>}
@@ -74,7 +147,7 @@ export function Pharmacy({ scope }: { scope: string }) {
       <Data state={history}>{(rows) => rows.length ? <div className="clinic-table-wrap"><table>
         <thead><tr>{["Medicine", "Movement", "Visit", "Quantity", "Stock after"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id}>
-          <td>{row.medicine}</td><td>{row.visit === null ? "Received" : "Dispensed"}</td>
+          <td>{row.medicine}</td><td>{row.returned_from ? "Returned" : row.visit === null ? "Received" : "Dispensed"}</td>
           <td>{row.visit === null ? "—" : `V-${row.visit} · ${row.patient}`}</td><td>{row.quantity}</td><td>{row.remaining}</td>
         </tr>)}</tbody>
       </table></div> : <p role="status">No stock movements yet.</p>}</Data>

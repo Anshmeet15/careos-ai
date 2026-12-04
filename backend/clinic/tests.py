@@ -6,7 +6,7 @@ from django.db import OperationalError
 from django.test import Client, TestCase
 
 from .access import grant_role
-from .models import AuditEvent, Department, Facility, Organization, RoleAssignment
+from .models import AuditEvent, Department, Facility, Organization, Patient, PatientPortalAccount, RoleAssignment
 
 
 class FoundationTests(TestCase):
@@ -48,6 +48,24 @@ class FoundationTests(TestCase):
         self.assertEqual(client.post(base + "logout/", **headers).status_code, 403)
         self.assertEqual(client.post(base + "logout/", HTTP_X_CSRFTOKEN=result.json()["csrfToken"]).status_code, 200)
         self.assertIsNone(client.get(base + "session/").json()["username"])
+
+    def test_sign_in_keeps_patient_accounts_out_of_staff_workspace(self):
+        patient = Patient.objects.create(facility=self.main, name="Synthetic patient", birth_date="1990-06-12")
+        password = "Synthetic-test-password-41"
+        user = get_user_model().objects.create_user(username="synthetic-patient", password=password)
+        PatientPortalAccount.objects.create(user=user, patient=patient)
+        url = "/api/v1/auth/login/"
+
+        def sign_in(username, workspace):
+            return self.client.post(url, {"username": username, "password": password, "workspace": workspace},
+                                    content_type="application/json")
+
+        self.assertEqual(sign_in(user.username, "staff").status_code, 403)
+        self.assertTrue(sign_in(user.username, "patient").json()["patientPortal"])
+        self.assertEqual(sign_in(self.admin.username, "patient").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/auth/session/").json()["username"], user.username)
+        self.assertFalse(sign_in(self.admin.username, "staff").json()["patientPortal"])
+        self.assertEqual(self.client.get("/api/v1/facilities/").json()[0]["id"], self.main.pk)
 
     def test_facilities_and_departments_are_scoped(self):
         self.assertEqual(self.client.get("/api/v1/facilities/").status_code, 403)

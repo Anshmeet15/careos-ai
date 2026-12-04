@@ -1,4 +1,7 @@
-﻿import { useEffect, useRef, useState } from "react";
+﻿import { PublicStation } from "./operations";
+import { PatientPortal } from "./patientPortal";
+import { HospitalLanding, isPortalSection } from "./hospitalLanding";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, type IconName } from "./icons";
 import { LiveApp } from "./live";
@@ -122,5 +125,17 @@ function Dashboard() {
   </div>;
 }
 
-const preview = new URLSearchParams(window.location.search).get("preview") === "1";
-createRoot(document.getElementById("root")!).render(preview ? <Dashboard /> : <LiveApp />);
+const params = new URLSearchParams(window.location.search);
+const preview = params.get("preview") === "1";
+const launching = params.get("crm") === "1" && params.get("launch") === "1";
+if (launching) {
+  params.delete("launch");
+  window.history.replaceState({ careosSignInRequired: true }, "", `?${params}${window.location.hash}`);
+}
+const crm = params.get("crm") === "1" || Boolean(window.location.hash && !isPortalSection(window.location.hash));
+createRoot(document.getElementById("root")!).render(
+  params.has("station") ? <PublicStation params={params} /> : preview ? <Dashboard /> : params.get("patient") === "1" ? <PatientPortal /> : crm ? <LiveApp
+    launched={params.get("crm") === "1"}
+    requireSignIn={Boolean(window.history.state?.careosSignInRequired)}
+  /> : <HospitalLanding />,
+);

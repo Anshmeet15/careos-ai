@@ -22,6 +22,20 @@ class Facility(models.Model):
         return f"{self.organization} / {self.name}"
 
 
+class HospitalProfile(models.Model):
+    facility = models.OneToOneField(Facility, on_delete=models.CASCADE, related_name="hospital_profile")
+    name = models.CharField(max_length=150, blank=True)
+    tagline = models.CharField(max_length=160, blank=True)
+    description = models.TextField(blank=True, max_length=1200)
+    specialties = models.CharField(max_length=400, blank=True)
+    address = models.CharField(max_length=300, blank=True)
+    reception_phone = models.CharField(max_length=40, blank=True)
+    emergency_phone = models.CharField(max_length=40, blank=True)
+    opd_hours = models.CharField(max_length=200, blank=True)
+    logo = models.FileField(upload_to="branding/", blank=True)
+    cover_photo = models.FileField(upload_to="branding/", blank=True)
+
+
 class Department(models.Model):
     facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
     name = models.CharField(max_length=150)
@@ -45,6 +59,13 @@ class RoleAssignment(models.Model):
         INVENTORY = "inventory", "Inventory"
         INPATIENT = "inpatient", "Inpatient desk"
         INSURANCE = "insurance", "Insurance desk"
+        HOUSEKEEPING = "housekeeping", "Housekeeping"
+        BIOMEDICAL = "biomedical", "Biomedical technician"
+        THEATRE = "theatre", "Theatre coordinator"
+        CONSENT = "consent", "Consent coordinator"
+        TRANSPORT = "transport", "Patient transport"
+        QUALITY = "quality", "Quality reviewer"
+        INTERNATIONAL = "international", "International desk"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
@@ -54,12 +75,48 @@ class RoleAssignment(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "facility", "role"], name="unique_facility_user_role"),
             models.CheckConstraint(condition=models.Q(role__in=[
-                "admin", "reception", "doctor", "clinician_reviewer", "billing", "lab_tech", "pharmacy", "inventory", "inpatient", "insurance",
+                "admin", "reception", "doctor", "clinician_reviewer", "billing", "lab_tech", "pharmacy", "inventory", "inpatient", "insurance", "housekeeping", "biomedical", "theatre", "consent", "transport", "quality", "international",
             ]), name="valid_facility_role"),
         ]
 
     def __str__(self):
         return f"{self.user} / {self.facility} / {self.get_role_display()}"
+
+
+class PatientPortalAccount(models.Model):
+    patient = models.OneToOneField("Patient", on_delete=models.PROTECT)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+
+class DoctorProfile(models.Model):
+    assignment = models.OneToOneField(RoleAssignment, on_delete=models.PROTECT)
+    display_name = models.CharField(max_length=150, blank=True)
+    specialty = models.CharField(max_length=150, blank=True)
+    credentials = models.CharField(max_length=150, blank=True)
+    bio = models.TextField(max_length=1000, blank=True)
+    subspecialty = models.CharField(max_length=150, blank=True)
+    experience_years = models.PositiveSmallIntegerField(null=True, blank=True)
+    photo = models.FileField(upload_to="doctor-portraits/", max_length=140, blank=True)
+    demo = models.BooleanField(default=False)
+    assistant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+
+
+class ConsultationChat(models.Model):
+    doctor = models.ForeignKey(RoleAssignment, on_delete=models.PROTECT)
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    assistant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["doctor", "requester", "assistant"], name="one_chat_per_doctor_staff_pair",
+        )]
+
+
+class ConsultationMessage(models.Model):
+    chat = models.ForeignKey(ConsultationChat, on_delete=models.PROTECT)
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    text = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class AuditEvent(models.Model):
@@ -94,6 +151,15 @@ class Attachment(models.Model):
 
 
 class LabOrder(models.Model):
+    class Modality(models.TextChoices):
+        LAB = "lab", "Laboratory"
+        RADIOLOGY = "radiology", "Radiology"
+
+    modality = models.CharField(max_length=12, choices=Modality.choices, default=Modality.LAB)
+    collected_at = models.DateTimeField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    report_file = models.FileField(max_length=140, blank=True)
+    report_mime = models.CharField(max_length=24, blank=True)
     visit = models.ForeignKey("Visit", on_delete=models.PROTECT)
     name = models.CharField(max_length=120)
     request_id = models.UUIDField()
@@ -119,9 +185,34 @@ class Medicine(models.Model):
         constraints = [models.UniqueConstraint(fields=["facility", "name"], name="unique_facility_medicine")]
 
 
+class MedicineBatch(models.Model):
+    medicine = models.ForeignKey(Medicine, on_delete=models.PROTECT)
+    lot = models.CharField(max_length=80)
+    expires_on = models.DateField()
+    stock = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["medicine", "lot"], name="unique_medicine_batch")]
+
+
+class Prescription(models.Model):
+    visit = models.ForeignKey("Visit", on_delete=models.PROTECT)
+    medicine = models.ForeignKey(Medicine, on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField()
+    instructions = models.CharField(max_length=500)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["visit", "medicine"], name="one_medicine_per_prescription_visit")]
+
+
 class PharmacyMovement(models.Model):
     medicine = models.ForeignKey(Medicine, on_delete=models.PROTECT)
     visit = models.ForeignKey("Visit", on_delete=models.PROTECT, null=True)
+    batch = models.ForeignKey(MedicineBatch, on_delete=models.PROTECT, null=True, blank=True)
+    prescription = models.ForeignKey(Prescription, on_delete=models.PROTECT, null=True, blank=True)
+    returned_from = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True)
+    restocked = models.BooleanField(default=False)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     request_id = models.UUIDField()
     quantity = models.PositiveIntegerField()
@@ -187,6 +278,23 @@ class Admission(models.Model):
         ]
 
 
+class DischargeTask(models.Model):
+    class Task(models.TextChoices):
+        SUMMARY = "summary", "Discharge summary readiness"
+        PHARMACY = "pharmacy", "Pharmacy clearance"
+        BILLING = "billing", "Final billing or insurance"
+        FOLLOW_UP = "follow_up", "Follow-up booking"
+
+    admission = models.ForeignKey(Admission, on_delete=models.PROTECT)
+    task = models.CharField(max_length=12, choices=Task.choices)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    detail = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["admission", "task"], name="one_discharge_task_per_kind")]
+
+
 class Coverage(models.Model):
     patient = models.ForeignKey("Patient", on_delete=models.PROTECT)
     payer = models.CharField(max_length=120)
@@ -203,13 +311,55 @@ class InsuranceClaim(models.Model):
         APPROVED = "approved"
         DENIED = "denied"
 
-    bill = models.OneToOneField("Bill", on_delete=models.PROTECT)
+    bill = models.OneToOneField("Bill", on_delete=models.PROTECT, null=True, blank=True)
+    invoice = models.OneToOneField("EncounterInvoice", on_delete=models.PROTECT, null=True, blank=True)
     coverage = models.ForeignKey(Coverage, on_delete=models.PROTECT)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
     reference = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Preauthorization(models.TextChoices):
+        PENDING = "pending", "Pending"
+        REQUESTED = "requested", "Requested"
+        APPROVED = "approved", "Approved"
+        DENIED = "denied", "Denied"
+
+    preauthorization = models.CharField(max_length=12, choices=Preauthorization.choices, blank=True)
+    preauth_reference = models.CharField(max_length=100, blank=True)
+    missing_documents = models.CharField(max_length=500, blank=True)
+    document_owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+    settlement_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    settlement_reference = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=models.Q(bill__isnull=False, invoice__isnull=True) |
+            models.Q(bill__isnull=True, invoice__isnull=False),
+            name="insurance_claim_requires_one_bill_source",
+        )]
+
+
+class AdmissionPreauthorization(models.Model):
+    coverage = models.ForeignKey(Coverage, on_delete=models.PROTECT)
+    admission = models.ForeignKey(Admission, on_delete=models.PROTECT)
+    status = models.CharField(max_length=12, choices=InsuranceClaim.Preauthorization.choices)
+    reference = models.CharField(max_length=100, blank=True)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["coverage", "admission"],
+                                                name="one_preauthorization_per_policy_admission")]
+
 
 # Register the workflow models with Django's app registry.
-from .workflow_models import Bill, Note, Patient, Visit  # noqa: E402, F401
+from .workflow_models import (  # noqa: E402, F401
+    Bill, Campaign, CareReview, Communication, EncounterInvoice, Enquiry, FollowUp, IntegrationRun, InvoiceTransaction, MessageTemplate,
+    Note, Patient, PatientConsent, PatientFeedback, Referral, ReferralContact, Visit, WorkflowRule, WorkflowTask,
+)
+
+from .operations_models import (  # noqa: E402, F401
+    BedTurnover, CheckInPass, ConsentRecord, ConsentTemplate, EquipmentAsset, EquipmentTicket, Handover,
+    GoodsReceipt, Incident, IncidentAttachment, InternationalCase, InternationalDeskSetting, PurchaseLimit, PurchaseRequest,
+    Supplier, SupplierQuote, TheatreBooking, TheatreRoom, TransportRequest, TravelDocument,
+)

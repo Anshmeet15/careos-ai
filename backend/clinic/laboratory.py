@@ -1,4 +1,10 @@
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import transaction
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -8,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from .access import facility_scope
+from .documents import image_content
 from .models import LabOrder, RoleAssignment, Visit
 from .workflow import clean, conflict, event
 
@@ -19,6 +26,7 @@ class OrderForm(serializers.Serializer):
     visit = serializers.IntegerField(min_value=1)
     name = serializers.CharField(max_length=120)
     request_id = serializers.UUIDField()
+    modality = serializers.ChoiceField(choices=LabOrder.Modality.choices, default=LabOrder.Modality.LAB)
 
 
 class ReviewForm(serializers.Serializer):
@@ -38,10 +46,13 @@ def scope_orders(request, organization_id, facility_id):
 
 
 def order_data(order, roles, user):
-    status = "reviewed" if order.reviewed_at else "resulted" if order.version else "ordered"
+    status = "released" if order.released_at else "reviewed" if order.reviewed_at else "resulted" if order.version else "collected" if order.collected_at else "ordered"
     return {
         "id": order.pk, "visit_id": order.visit_id, "patient": order.visit.patient.name,
-        "name": order.name, "status": status, "result": order.result, "version": order.version,
+        "name": order.name, "modality": order.modality, "collected_at": order.collected_at,
+        "released_at": order.released_at, "has_report": bool(order.report_file),
+        "can_collect": Role.LAB in roles and not order.collected_at and not order.reviewed_at,
+        "can_release": Role.REVIEWER in roles and bool(order.reviewed_at) and not order.released_at, "status": status, "result": order.result, "version": order.version,
         "ordered_at": order.ordered_at, "resulted_at": order.resulted_at, "reviewed_at": order.reviewed_at,
         "can_result": Role.LAB in roles and not order.reviewed_at,
         "can_review": status == "resulted" and order.resulted_by_id != user.pk and (
@@ -70,12 +81,12 @@ def orders(request, organization_id, facility_id):
                               .select_for_update(of=("self",)), pk=data["visit"])
     existing = rows.filter(visit=visit, request_id=data["request_id"]).first()
     if existing:
-        if existing.name != data["name"]:
+        if existing.name != data["name"] or existing.modality != data["modality"]:
             return conflict("This request already created a different order.")
         return Response(order_data(existing, roles, request.user))
     if visit.status not in {Visit.Status.CONSULTATION, Visit.Status.COMPLETE}:
         return conflict("Start the encounter before ordering a lab test.")
-    record = LabOrder.objects.create(visit=visit, name=data["name"], request_id=data["request_id"],
+    record = LabOrder.objects.create(visit=visit, name=data["name"], modality=data["modality"], request_id=data["request_id"],
                                      ordered_by=request.user)
     event(request, facility, "lab.ordered", record)
     return Response(order_data(record, roles, request.user), status=201)
@@ -119,3 +130,93 @@ def review(request, organization_id, facility_id, order_id):
     order.save(update_fields=["reviewed_by", "reviewed_at"])
     event(request, facility, "lab.reviewed", order)
     return Response(order_data(order, roles, request.user))
+
+
+@never_cache
+@api_view(["POST"])
+@transaction.atomic
+def collect(request, organization_id, facility_id, order_id):
+    facility, roles, rows = scope_orders(request, organization_id, facility_id)
+    if Role.LAB not in roles:
+        raise PermissionDenied()
+    row = get_object_or_404(rows.select_for_update(of=("self",)), pk=order_id)
+    if row.reviewed_at:
+        return conflict("Reviewed orders are locked.")
+    if not row.collected_at:
+        row.collected_at = timezone.now()
+        row.save(update_fields=["collected_at"])
+        event(request, facility, "lab.sample_or_scan_recorded", row)
+    return Response(order_data(row, roles, request.user))
+
+
+class UploadReport(serializers.Serializer):
+    file = serializers.FileField()
+
+
+def open_report(row):
+    if not row.report_file:
+        raise Http404
+    try:
+        file = row.report_file.open("rb")
+    except FileNotFoundError as error:
+        raise Http404 from error
+    response = FileResponse(file, content_type=row.report_mime, as_attachment=True)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "sandbox"
+    return response
+
+
+@never_cache
+@api_view(["GET", "POST"])
+def report(request, organization_id, facility_id, order_id):
+    facility, roles, rows = scope_orders(request, organization_id, facility_id)
+    if request.method == "GET":
+        return open_report(get_object_or_404(rows, pk=order_id))
+    if Role.LAB not in roles:
+        raise PermissionDenied()
+    upload = clean(UploadReport, request.data)["file"]
+    content, extension, mime = image_content(upload)
+    path = None
+    try:
+        with transaction.atomic():
+            row = get_object_or_404(rows.select_for_update(of=("self",)), pk=order_id)
+            if row.reviewed_at or row.report_file:
+                return conflict("This report is already uploaded or reviewed.")
+            path = default_storage.save(f"lab-reports/{uuid4().hex}.{extension}", ContentFile(content))
+            row.report_file, row.report_mime = path, mime
+            row.save(update_fields=["report_file", "report_mime"])
+            event(request, facility, "lab.report_uploaded", row)
+    except Exception:
+        if path:
+            default_storage.delete(path)
+        raise
+    return Response(order_data(row, roles, request.user))
+
+
+@never_cache
+@api_view(["POST"])
+@transaction.atomic
+def release(request, organization_id, facility_id, order_id):
+    facility, roles, rows = scope_orders(request, organization_id, facility_id)
+    if Role.REVIEWER not in roles:
+        raise PermissionDenied()
+    row = get_object_or_404(rows.select_for_update(of=("self",)), pk=order_id)
+    if not row.reviewed_at:
+        return conflict("Review the result before release.")
+    if not row.released_at:
+        row.released_at = timezone.now()
+        row.save(update_fields=["released_at"])
+        event(request, facility, "lab.report_released", row)
+    return Response(order_data(row, roles, request.user))
+
+
+def report_text(patient, row):
+    released = row.released_at.astimezone(ZoneInfo("Asia/Kolkata"))
+    text = "\n".join([
+        patient.facility.name, f"Patient: {patient.name}", f"Test: {row.name}",
+        f"Released: {released:%d/%m/%Y %H:%M} IST", "", row.result, "",
+    ])
+    response = HttpResponse(text, content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="report-{row.pk}.txt"'
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

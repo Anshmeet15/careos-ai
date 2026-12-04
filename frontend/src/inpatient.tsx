@@ -2,7 +2,7 @@
 import { post, useResource } from "./live";
 import { Data, Form } from "./workflow";
 
-type Bed = { id: number; ward: string; label: string; occupied: boolean };
+type Bed = { id: number; ward: string; label: string; occupied: boolean; needs_cleaning: boolean };
 type Visit = { id: number; patient__name: string };
 type Admission = {
   id: number; visit: number; patient: string; ward: string; bed_label: string;
@@ -30,8 +30,39 @@ function AdmissionList({ rows, manage }: { rows: Admission[]; manage?: (id: numb
   </table></div>;
 }
 
-export function Inpatient({ scope }: { scope: string }) {
+type Checklist = {
+  staff: { user_id: number; user__username: string }[];
+  tasks: { task: string; label: string; owner: number | null; completed_at: string | null; detail: string }[];
+};
+
+function DischargeChecklist({ path, revision, refresh }: { path: string; revision: number; refresh: () => void }) {
+  const checklist = useResource<Checklist>(path, revision);
+  return <section className="workflow-settings" aria-label="Discharge worklist">
+    <h3>Discharge worklist</h3>
+    <Data state={checklist}>{({ staff, tasks }) => <div className="workflow-rule-grid">
+      {tasks.map((task) => <div className="panel" key={task.task}>
+        <h4>{task.label}</h4><p className="muted">{task.completed_at ? "Complete" : task.owner ? "Pending" : "Unassigned"}</p>
+        <Form label="Save task" submit={async (data) => {
+          await post(path, { task: task.task, ...Object.fromEntries(data) });
+          refresh(); return "Task saved.";
+        }}>
+          <label>Owner<select name="owner" defaultValue={task.owner ?? ""} required>
+            <option value="">Choose staff</option>
+            {staff.map((user) => <option key={user.user_id} value={user.user_id}>{user.user__username}</option>)}
+          </select></label>
+          <label>Status<select name="complete" defaultValue={String(!!task.completed_at)}>
+            <option value="false">Pending</option><option value="true">Complete</option>
+          </select></label>
+          <label>Task note<input name="detail" maxLength={240} defaultValue={task.detail} /></label>
+        </Form>
+      </div>)}
+    </div>}</Data>
+  </section>;
+}
+
+export function Inpatient({ scope, intent, openHousekeeping }: { scope: string; intent?: string; openHousekeeping?: () => void }) {
   const root = scope + "inpatient/";
+  const [filter, filterBeds] = useState(intent ?? "all");
   const [revision, update] = useState(0);
   const [selected, manage] = useState(0);
   const [notice, setNotice] = useState("");
@@ -39,14 +70,18 @@ export function Inpatient({ scope }: { scope: string }) {
   const visits = useResource<Visit[]>(root + "visits/", revision);
   const admissions = useResource<Admissions>(root + "admissions/", revision);
   const refresh = () => update((value) => value + 1);
-  const available = beds.value?.filter((bed) => !bed.occupied) ?? [];
+  const available = beds.value?.filter((bed) => !bed.occupied && !bed.needs_cleaning) ?? [];
   const current = admissions.value?.active.find((row) => row.id === selected);
   return <>
+    {openHousekeeping && <button className="action" onClick={openHousekeeping}>Bed turnover and housekeeping</button>}
     <button type="button" className="action" onClick={refresh}>Refresh beds and admissions</button>
     {notice && <p role="status">{notice}</p>}
     <div className="clinic-columns">
       <section className="panel queue">
         <h2>Bed availability</h2>
+        <label>Bed status<select value={filter} onChange={(event) => filterBeds(event.target.value)}>
+          <option value="all">All beds</option><option value="occupied">Occupied</option><option value="available">Available</option>
+        </select></label>
         <Form label="Add bed" reset submit={async (data) => {
           await post(root + "beds/", { ward: data.get("ward"), label: data.get("bed_label") });
           refresh(); return "Bed saved.";
@@ -55,11 +90,13 @@ export function Inpatient({ scope }: { scope: string }) {
           <label>Bed label<input name="bed_label" maxLength={60} required /></label>
         </Form>
         <Data state={beds}>{(rows) => rows.length ? <>
-          <p>{available.length} available · {rows.length - available.length} occupied</p>
+          <p>{available.length} ready · {rows.filter((bed) => bed.occupied).length} occupied · {rows.filter((bed) => bed.needs_cleaning).length} in housekeeping</p>
+          {((filter === "available" && !available.length) || (filter === "occupied" && available.length === rows.length))
+            && <p role="status">No {filter} beds.</p>}
           <table><thead><tr><th scope="col">Ward</th><th scope="col">Bed</th><th scope="col">Status</th></tr></thead>
-            <tbody>{rows.map((bed) => <tr key={bed.id}>
+            <tbody>{rows.filter((bed) => filter === "all" || (filter === "occupied" ? bed.occupied : !bed.occupied && !bed.needs_cleaning)).map((bed) => <tr key={bed.id}>
               <td>{bed.ward}</td><td>{bed.label}</td>
-              <td><span className={bed.occupied ? "status waiting" : "status consulting"}>{bed.occupied ? "Occupied" : "Available"}</span></td>
+              <td><span className={bed.occupied || bed.needs_cleaning ? "status waiting" : "status consulting"}>{bed.occupied ? "Occupied" : bed.needs_cleaning ? "Pending housekeeping" : "Available"}</span></td>
             </tr>)}</tbody></table>
         </> : <p role="status">No beds configured.</p>}</Data>
       </section>
@@ -91,10 +128,11 @@ export function Inpatient({ scope }: { scope: string }) {
           await post(root + `admissions/${current.id}/change/`, { action: "transfer", bed: data.get("bed"), version: current.version });
           refresh(); return "Patient transferred.";
         }}><BedOptions beds={available} /></Form>
+        <DischargeChecklist path={root + `admissions/${current.id}/checklist/`} revision={revision} refresh={refresh} />
         <Form label="Record discharge" submit={async () => {
           if (!window.confirm("Record discharge and free the assigned bed?")) return "";
           await post(root + `admissions/${current.id}/change/`, { action: "discharge", version: current.version });
-          setNotice("Discharge recorded. The bed is available."); manage(0); refresh(); return "";
+          setNotice("Discharge recorded. Housekeeping must clear the bed before the next admission."); manage(0); refresh(); return "";
         }} />
       </div>}
     </section>

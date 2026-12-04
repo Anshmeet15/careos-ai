@@ -34,6 +34,23 @@ class WorkflowTests(TestCase):
         self.assertEqual(response.status_code, expected, response.content)
         return response.json()
 
+    def test_schedule_date_range_uses_ist_and_facility_permissions(self):
+        department = self.call(R.ADMIN, "departments/", {"name": "Outpatient"}, 201)
+        patient = self.call(R.RECEPTION, "patients/", {"name": "Synthetic schedule", "birth_date": "1990-04-19"}, 201)
+        booking = {"patient": patient["id"], "department": department["id"], "doctor": self.staff[R.DOCTOR].pk}
+        visits = [
+            self.call(R.RECEPTION, "appointments/", {**booking, "scheduled_at": slot}, 201)["id"]
+            for slot in ("2027-01-01T18:29:00Z", "2027-01-01T18:30:00Z", "2027-01-02T18:30:00Z")
+        ]
+        day = "appointments/?from=2027-01-02&days=1"
+        week = "appointments/?from=2027-01-02&days=7"
+        self.assertEqual([row["id"] for row in self.call(R.RECEPTION, day)], visits[1:2])
+        self.assertEqual([row["id"] for row in self.call(R.RECEPTION, week)], visits[1:])
+        self.call(R.RECEPTION, "appointments/?from=invalid", expected=400)
+        self.call(R.RECEPTION, "appointments/?from=2027-01-02&days=30", expected=400)
+        self.call(R.RECEPTION, day, expected=403, facility=self.satellite)
+        self.assertEqual(self.call(R.DOCTOR, day), [])
+
     def test_registration_to_receipt_and_audit(self):
         department = self.call(R.ADMIN, "departments/", {"name": "Synthetic outpatient"}, 201)
         self.call(R.RECEPTION, "departments/", {"name": "Denied"}, 403)

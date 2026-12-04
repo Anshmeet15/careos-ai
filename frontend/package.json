@@ -3,9 +3,19 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --minify --outdir=dist && node -e \"require('node:fs').copyFileSync('index.html','dist/index.html')\"",
-    "start": "esbuild src/main.tsx --bundle --outdir=dist --servedir=dist --serve=127.0.0.1:15174"
+    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --loader:.webp=file --minify --outdir=dist && node -e \"require('node:fs').copyFileSync('index.html','dist/index.html')\"",
+    "start": "esbuild src/main.tsx --bundle --loader:.webp=file --outdir=dist --servedir=dist --serve=127.0.0.1:15174"
   },
-  "dependencies": { "react": "19.2.7", "react-dom": "19.2.7" },
-  "devDependencies": { "@types/react": "19.2.18", "@types/react-dom": "19.2.3", "esbuild": "0.25.12", "typescript": "5.9.3" }
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.3",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
 }

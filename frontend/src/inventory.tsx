@@ -1,3 +1,4 @@
+﻿import { MedicineInventory } from "./pharmacy";
 ﻿import { useRef, useState } from "react";
 import { post, useResource } from "./live";
 import { Data, Form } from "./workflow";
@@ -31,7 +32,7 @@ function MovementForm({ path, departments, refresh }: { path: string; department
   </Form>;
 }
 
-export function Inventory({ scope, departments }: { scope: string; departments: Department[] }) {
+export function Inventory({ scope, departments, openPurchasing }: { scope: string; departments: Department[]; openPurchasing?: () => void }) {
   const root = scope + "inventory/";
   const [revision, update] = useState(0);
   const [selected, select] = useState(0);
@@ -40,6 +41,7 @@ export function Inventory({ scope, departments }: { scope: string; departments: 
   const refresh = () => update((value) => value + 1);
   const item = supplies.value?.find((row) => row.id === selected);
   return <>
+    {openPurchasing && <button className="action" onClick={openPurchasing}>Vendors and purchasing</button>}
     <div className="clinic-columns">
       <section className="panel">
         <h2>Supplies catalog</h2>
@@ -77,5 +79,6 @@ export function Inventory({ scope, departments }: { scope: string; departments: 
         </tr>)}</tbody>
       </table></div> : <p role="status">No supply movements yet.</p>}</Data>
     </section>
+    <MedicineInventory scope={scope} revision={revision} />
   </>;
 }

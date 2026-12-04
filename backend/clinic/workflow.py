@@ -1,3 +1,4 @@
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -16,10 +17,12 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .access import facility_scope, grant_role
-from .models import AuditEvent, Bill, Department, Note, Patient, RoleAssignment, Visit
+from .automation_queue import cancel_pending, schedule
+from .models import AuditEvent, Bill, Department, EncounterInvoice, Enquiry, Facility, Note, Patient, RoleAssignment, Visit, WorkflowRule
 
 Role = RoleAssignment.Role
 S = Visit.Status
+Trigger = WorkflowRule.Trigger
 
 
 def clean(form, data):
@@ -62,10 +65,12 @@ class BookingForm(serializers.Serializer):
     department = serializers.IntegerField(min_value=1)
     doctor = serializers.IntegerField(min_value=1)
     scheduled_at = serializers.DateTimeField()
+    enquiry = serializers.IntegerField(min_value=1, required=False)
+    walk_in = serializers.BooleanField(default=False)
 
 
 class VisitChange(serializers.Serializer):
-    action = serializers.ChoiceField(choices=["reschedule", "cancel", "check-in", "start"])
+    action = serializers.ChoiceField(choices=["reschedule", "cancel", "check-in", "start", "no-show"])
     scheduled_at = serializers.DateTimeField(required=False)
 
 
@@ -92,7 +97,7 @@ def visit_data(visit):
         "id": visit.pk, "patient": visit.patient.name, "patient_id": visit.patient_id,
         "department": visit.department.name, "doctor": visit.doctor.get_username(),
         "scheduled_at": visit.scheduled_at, "status": visit.status, "checked_in_at": visit.checked_in_at,
-        "note_version": getattr(getattr(visit, "note", None), "version", None),
+        "walk_in": visit.walk_in, "note_version": getattr(getattr(visit, "note", None), "version", None),
     }
 
 
@@ -156,16 +161,20 @@ class SearchForm(serializers.Serializer):
     query = serializers.CharField(max_length=150)
 
 
+def patient_matches(query):
+    match = Q(name__icontains=query) | Q(phone__icontains=query)
+    number = query.upper().removeprefix("P-")
+    if number.isascii() and number.isdigit() and len(number) <= 18:
+        match |= Q(pk=int(number))
+    return match
+
+
 @never_cache
 @api_view(["POST"])
 def search(request, organization_id, facility_id):
     facility, _ = facility_scope(request.user, organization_id, facility_id, allowed_roles={Role.RECEPTION})
     query = clean(SearchForm, request.data)["query"]
-    match = Q(name__icontains=query) | Q(phone__icontains=query)
-    number = query.upper().removeprefix("P-")
-    if number.isascii() and number.isdigit() and len(number) <= 18:
-        match |= Q(pk=int(number))
-    records = Patient.objects.filter(match, facility=facility).order_by("name", "pk")[:30]
+    records = Patient.objects.filter(patient_matches(query), facility=facility).order_by("name", "pk")[:30]
     return Response(PatientForm(records, many=True).data)
 
 
@@ -179,12 +188,43 @@ def appointments(request, organization_id, facility_id):
         if Role.RECEPTION not in roles:
             raise PermissionDenied()
         data = clean(BookingForm, request.data)
+        Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
         record = get_object_or_404(Patient, pk=data["patient"], facility=facility)
+        enquiry = None
+        if "enquiry" in data:
+            enquiry = get_object_or_404(Enquiry.objects.select_for_update(), pk=data["enquiry"], facility=facility)
+            if enquiry.appointment_id:
+                prior = visits_at(facility).get(pk=enquiry.appointment_id)
+                if (prior.patient_id, prior.department_id, prior.doctor_id, prior.scheduled_at, prior.walk_in) == (
+                    record.pk, data["department"], data["doctor"], data["scheduled_at"], data["walk_in"],
+                ):
+                    return Response(visit_data(prior))
+                return conflict("This enquiry already has an appointment.")
+            if enquiry.completed_at or enquiry.patient_id not in (None, record.pk):
+                return conflict("This enquiry cannot be booked for the selected patient.")
         unit = get_object_or_404(Department, pk=data["department"], facility=facility)
         clinician = get_object_or_404(RoleAssignment, user_id=data["doctor"], user__is_active=True,
                                       facility=facility, role=Role.DOCTOR).user
-        visit = Visit.objects.create(patient=record, department=unit, doctor=clinician, scheduled_at=data["scheduled_at"])
-        event(request, facility, "appointment.booked", visit)
+        slot = visits_at(facility).filter(scheduled_at=data["scheduled_at"], doctor=clinician).exclude(
+            status__in=[S.CANCELLED, S.NO_SHOW],
+        )
+        if slot.exists():
+            return conflict("That doctor already has a booking at this time.")
+        visit = Visit.objects.create(
+            patient=record, department=unit, doctor=clinician, scheduled_at=data["scheduled_at"],
+            walk_in=data["walk_in"], status=S.WAITING if data["walk_in"] else S.BOOKED,
+            checked_in_at=timezone.now() if data["walk_in"] else None,
+        )
+        event(request, facility, "appointment.walk_in" if visit.walk_in else "appointment.booked", visit)
+        if not visit.walk_in:
+            schedule(facility, visit, Trigger.CONFIRMATION, Trigger.REMINDER)
+        if enquiry:
+            enquiry.patient = record
+            enquiry.appointment = visit
+            enquiry.completed_at = timezone.now()
+            enquiry.outcome = "Appointment booked."
+            enquiry.save(update_fields=["patient", "appointment", "completed_at", "outcome"])
+            event(request, facility, "enquiry.converted", enquiry)
         return Response(visit_data(visit), status=201)
     allowed = Q()
     if Role.RECEPTION not in roles:
@@ -195,15 +235,28 @@ def appointments(request, organization_id, facility_id):
             allowed |= Q(note__isnull=False)
         if Role.BILLING in roles:
             allowed |= Q(note__signed_at__isnull=False)
-    return Response([visit_data(v) for v in visits_at(facility).filter(allowed).order_by("-pk")[:100]])
+    visits = visits_at(facility).filter(allowed)
+    if "from" in request.query_params:
+        days = serializers.ChoiceField(choices=["1", "7"]).run_validation(request.query_params.get("days", "7"))
+        first_day = serializers.DateField(input_formats=["%Y-%m-%d"]).run_validation(request.query_params["from"])
+        if first_day.year > 9998:
+            raise ValidationError({"from": "Select an earlier date."})
+        zone = ZoneInfo("Asia/Kolkata")
+        start = datetime.combine(first_day, time.min, zone)
+        end = start + timedelta(days=int(days))
+        visits = visits.filter(scheduled_at__gte=start, scheduled_at__lt=end).order_by("scheduled_at", "pk")
+    else:
+        visits = visits.order_by("-pk")[:100]
+    return Response([visit_data(visit) for visit in visits])
 
 
 @never_cache
 @api_view(["GET"])
 def doctors(request, organization_id, facility_id):
     facility, _ = facility_scope(request.user, organization_id, facility_id, allowed_roles={Role.RECEPTION})
-    return Response(list(RoleAssignment.objects.filter(facility=facility, role=Role.DOCTOR, user__is_active=True)
-                         .order_by("user__username").values("user_id", "user__username")))
+    rows = RoleAssignment.objects.filter(facility=facility, role=Role.DOCTOR, user__is_active=True)
+    return Response(list(rows.order_by("user__username").values("user_id", "user__username", "doctorprofile__display_name")))
+
 
 
 @never_cache
@@ -214,6 +267,8 @@ def change_visit(request, organization_id, facility_id, visit_id):
     action = data["action"]
     role = Role.DOCTOR if action == "start" else Role.RECEPTION
     facility, _ = facility_scope(request.user, organization_id, facility_id, allowed_roles={role})
+    if action == "reschedule":
+        Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
     visit = get_object_or_404(visits_at(facility).select_for_update(of=("self",)), pk=visit_id)
     if action == "start":
         if visit.doctor_id != request.user.pk:
@@ -232,13 +287,27 @@ def change_visit(request, organization_id, facility_id, visit_id):
             visit.status, visit.checked_in_at = S.WAITING, timezone.now()
         elif action == "cancel":
             visit.status = S.CANCELLED
+        elif action == "no-show":
+            if visit.scheduled_at > timezone.now():
+                return conflict("Mark a no-show after the scheduled time.")
+            visit.status = S.NO_SHOW
         elif "scheduled_at" in data:
+            if visits_at(facility).filter(doctor=visit.doctor, scheduled_at=data["scheduled_at"]).exclude(
+                Q(pk=visit.pk) | Q(status__in=[S.CANCELLED, S.NO_SHOW]),
+            ).exists():
+                return conflict("That doctor already has a booking at this time.")
             visit.scheduled_at = data["scheduled_at"]
         else:
             raise ValidationError({"scheduled_at": "Select a new time."})
     visit.save(update_fields=["status", "checked_in_at", "scheduled_at"])
+    if action in {"cancel", "check-in", "no-show"}:
+        cancel_pending(visit, Trigger.CONFIRMATION, Trigger.REMINDER)
+    if action == "no-show":
+        schedule(facility, visit, Trigger.NO_SHOW)
+    if action == "reschedule":
+        schedule(facility, visit, Trigger.REMINDER)
     event(request, facility, {"check-in": "appointment.checked_in", "start": "encounter.started",
-                             "cancel": "appointment.cancelled", "reschedule": "appointment.rescheduled"}[action], visit)
+                             "cancel": "appointment.cancelled", "no-show": "appointment.no_show", "reschedule": "appointment.rescheduled"}[action], visit)
     return Response(visit_data(visit))
 
 
@@ -285,6 +354,7 @@ def sign(request, organization_id, facility_id, visit_id):
     note.save(update_fields=["signed_by", "signed_at"])
     visit.status = S.COMPLETE
     visit.save(update_fields=["status"])
+    schedule(facility, visit, Trigger.POST_VISIT)
     event(request, facility, "note.signed", visit)
     return Response(note_data(note))
 
@@ -296,8 +366,11 @@ def billing(request, organization_id, facility_id, visit_id):
     facility, _ = facility_scope(request.user, organization_id, facility_id, allowed_roles={Role.BILLING})
     visit = get_object_or_404(visits_at(facility).select_for_update(of=("self",)), pk=visit_id)
     bill = Bill.objects.filter(visit=visit).first()
+    has_invoice = EncounterInvoice.objects.filter(visit=visit, admission__isnull=True).exists()
     if request.method == "GET":
-        return Response({"bill": bill_data(bill) if bill else None})
+        return Response({"bill": bill_data(bill) if bill else None, "has_invoice": has_invoice})
+    if has_invoice:
+        return conflict("Open the existing OPD invoice in Billing.")
     note = getattr(visit, "note", None)
     if not note or not note.signed_at:
         return conflict("The clinician must sign the note before billing.")

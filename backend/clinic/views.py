@@ -10,12 +10,17 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .access import facility_scope
-from .models import AuditEvent, Department, Facility, RoleAssignment
+from .models import AuditEvent, Department, Facility, PatientPortalAccount, RoleAssignment
+
+
+def is_patient_account(user):
+    return user.is_authenticated and PatientPortalAccount.objects.filter(user=user).exists()
 
 
 def session_data(request):
     return {
         "username": request.user.get_username() if request.user.is_authenticated else None,
+        "patientPortal": is_patient_account(request.user),
         "csrfToken": get_token(request),
     }
 
@@ -29,6 +34,7 @@ def session(request):
 class Credentials(serializers.Serializer):
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(max_length=1024, trim_whitespace=False)
+    workspace = serializers.ChoiceField(choices=["staff", "patient"], required=False)
 
 
 @never_cache
@@ -44,9 +50,15 @@ def sign_in(request):
     form = Credentials(data=data)
     if not form.is_valid():
         return JsonResponse({"detail": "Enter a username and password."}, status=400)
-    user = authenticate(request, **form.validated_data)
+    credentials = dict(form.validated_data)
+    workspace = credentials.pop("workspace", None)
+    user = authenticate(request, **credentials)
     if user is None:
         return JsonResponse({"detail": "Invalid username or password."}, status=401)
+    if workspace == "staff" and is_patient_account(user):
+        return JsonResponse({"detail": "Use a staff account to access CRM tools."}, status=403)
+    if workspace == "patient" and not is_patient_account(user):
+        return JsonResponse({"detail": "Use a patient account to access the Patient Portal."}, status=403)
     login(request, user)
     return JsonResponse(session_data(request))
 

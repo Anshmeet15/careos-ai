@@ -1,4 +1,5 @@
 ﻿const paths = {
+  menu: "M4 5h16v14H4zM9 5v14",
   home: "M3 11l9-8 9 8M5 10v11h5v-6h4v6h5V10",
   person: "M16 7a4 4 0 1 0-8 0 4 4 0 0 0 8 0ZM3 21v-2a9 7 0 0 1 18 0v2Z",
   people: "M13 7a4 4 0 1 0-8 0 4 4 0 0 0 8 0ZM2 21v-3a7 5 0 0 1 14 0v3ZM16 4a3 3 0 0 1 0 6m3 3a5 4 0 0 1 3 4v2",

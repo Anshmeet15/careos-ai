@@ -1,31 +1,47 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Icon, type IconName } from "./icons";
+import { Incidents, International, Purchasing } from "./supportOperations";
+import { Consent, Equipment, Theatre, Transport } from "./clinicalOperations";
+import { QRCode } from "./qrCode";
+import { Handover, Housekeeping, StationLauncher } from "./operations";
+import { DoctorDirectory } from "./doctorDirectory";
+import { Integrations } from "./integrations";
+import { Campaigns, Communications } from "./communications";
+import { CareReviewDesk, PatientFeedback, Referrals } from "./engagement";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Drawer, Patients, Shift, VisitStatus } from "./frontDesk";
 import { post, useResource } from "./live";
+import { Prescribe } from "./pharmacy";
+import { EncounterBilling } from "./finance";
+import { WorkflowSettings, WorkflowTasks } from "./automation";
+import { Enquiries, type Enquiry } from "./enquiries";
+import { HospitalProfileEditor } from "./hospitalProfile";
+import { FollowUps } from "./followups";
 import { Documents } from "./documents";
 
-export type ClinicPage = "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports";
-type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string };
-type Patient = { id: number; name: string; birth_date: string };
+export type ClinicPage = "incidents" | "purchasing" | "international" | "equipment" | "theatre" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "patient-portal" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review" | "integrations";
+export type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string; walk_in: boolean; checked_in_at: string | null };
+export type Patient = { id: number; name: string; birth_date: string; phone?: string };
 type Department = { id: number; name: string };
-type Doctor = { user_id: number; user__username: string };
+type Doctor = { user_id: number; user__username: string; doctorprofile__display_name?: string | null };
 type Note = { text: string; version: number; signed_at: string | null };
 type Item = { description: string; amount: string };
 type Bill = { number: string; receipt: string; patient: string; items: Item[]; total: string; issued_at: string };
-type Summary = { appointments: number | null; waiting: number | null; consultation: number | null; signed: number | null; queue: Visit[] | null };
-type Props = {
+type Summary = { queue: Visit[] | null };
+export type Props = {
   scope: string; page: ClinicPage; intent?: string; roles: string[]; departments: Department[];
   revision: number; refresh: () => void; open: (page: ClinicPage, intent?: string) => void;
   leave: () => boolean; setDirty: (dirty: boolean) => void;
 };
 
-const status: Record<string, string> = {
-  booked: "Booked", waiting: "Waiting", consultation: "In Consultation", complete: "Completed", cancelled: "Cancelled",
+export const status: Record<string, string> = {
+  booked: "Booked", waiting: "Waiting", consultation: "In Consultation", complete: "Completed", cancelled: "Cancelled", no_show: "No-show",
 };
 const roles = [
   ["admin", "Administrator"], ["reception", "Reception"], ["doctor", "Doctor"],
   ["clinician_reviewer", "Clinician reviewer"], ["billing", "Billing"], ["lab_tech", "Lab technician"], ["pharmacy", "Pharmacy"], ["inventory", "Inventory"],
   ["inpatient", "Inpatient desk"],
-  ["insurance", "Insurance desk"],
+  ["insurance", "Insurance desk"], ["housekeeping", "Housekeeping"], ["biomedical", "Biomedical technician"],
+  ["theatre", "Theatre coordinator"], ["consent", "Consent coordinator"], ["transport", "Patient transport"], ["quality", "Quality reviewer"],
+  ["international", "International desk"],
 ];
 
 export function Form({ label, submit, children, disabled, reset }: {
@@ -60,39 +76,45 @@ function Field({ name, label, type = "text", required = true }: { name: string; 
 }
 
 const appointmentDate = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit", month: "2-digit", year: "numeric",
+  timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric",
 });
 const appointmentTime = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-function AppointmentDateFields({ initial = new Date() }: { initial?: Date }) {
+export function clinicDate(value: string | Date = new Date()) {
+  const parts = appointmentDate.formatToParts(value instanceof Date ? value : new Date(value));
+  return ["year", "month", "day"].map((name) => parts.find(({ type }) => type === name)?.value).join("-");
+}
+
+export function AppointmentDateFields({ initial = new Date() }: { initial?: Date }) {
   return <div className="appointment-date-fields">
-    <label>Date (DD/MM/YYYY)<input name="appointment_date" required inputMode="text"
+    <label>Date (DD/MM/YYYY, IST)<input name="appointment_date" required inputMode="text"
       placeholder="DD/MM/YYYY" maxLength={10} defaultValue={appointmentDate.format(initial)} /></label>
-    <label>Time (HH:MM)<input name="appointment_time" required type="time"
+    <label>Time (HH:MM, IST)<input name="appointment_time" required type="time"
       defaultValue={appointmentTime.format(initial)} /></label>
   </div>;
 }
 
-function scheduledAt(data: FormData) {
+export function scheduledAt(data: FormData) {
   const date = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(data.get("appointment_date")).trim());
   if (!date) throw new Error("Enter the date as DD/MM/YYYY, for example 28/11/2026.");
   const [, dayText, monthText, yearText] = date;
   const [day, month, year] = [Number(dayText), Number(monthText), Number(yearText)];
-  const [hour, minute] = String(data.get("appointment_time")).split(":").map(Number);
-  const value = new Date(year, month - 1, day, hour, minute);
-  if (value.getFullYear() !== year || value.getMonth() !== month - 1 || value.getDate() !== day ||
-      value.getHours() !== hour || value.getMinutes() !== minute) {
+  const clock = String(data.get("appointment_time"));
+  const value = new Date(`${yearText}-${monthText}-${dayText}T${clock}:00+05:30`);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  if (!Number.isFinite(value.getTime()) || utcDate.getUTCFullYear() !== year ||
+      utcDate.getUTCMonth() !== month - 1 || utcDate.getUTCDate() !== day) {
     throw new Error("Enter a valid date and time.");
   }
   return value.toISOString();
 }
 
-function Choices({ name, label, options, value, change }: {
-  name: string; label: string; options: [string | number, string][]; value?: string; change?: (value: string) => void;
+function Choices({ name, label, options, value, initial, change }: {
+  name: string; label: string; options: [string | number, string][]; value?: string; initial?: string; change?: (value: string) => void;
 }) {
-  return <label>{label}<select name={name} required value={value} onChange={change && ((event) => change(event.target.value))}>
+  return <label>{label}<select name={name} required value={value} defaultValue={initial} onChange={change && ((event) => change(event.target.value))}>
     <option value="">Select {label.toLowerCase()}</option>
     {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
   </select></label>;
@@ -113,47 +135,31 @@ function VisitTable({ rows, select, queue = false }: { rows: Visit[]; select?: (
       <td><span className="token">V-{visit.id}</span></td>
       <td><strong>{visit.patient}</strong><small>P-{visit.patient_id}</small></td>
       <td>{visit.doctor}<small>{visit.department}</small></td>
-      <td><span className={`status ${visit.status === "waiting" ? "waiting" : "consulting"}`}>{status[visit.status]}</span></td>
+      <td><VisitStatus value={visit.status} /></td>
       {!queue && <><td>{appointmentDate.format(new Date(visit.scheduled_at))} · {appointmentTime.format(new Date(visit.scheduled_at))}</td><td>
-        {visit.status === "booked" && <button type="button" className="action" onClick={() => select?.(visit)}>Manage</button>}
+        {visit.status === "booked" && select && <button type="button" className="action" onClick={() => select(visit)}>Manage</button>}
       </td></>}
     </tr>)}</tbody>
   </table></div>;
 }
 
-function Overview({ scope, page, roles, open, revision, refresh }: Props) {
-  const summary = useResource<Summary>(scope + "dashboard/", revision);
-  const metrics: [keyof Omit<Summary, "queue">, string, IconName][] = [
-    ["appointments", "Appointments today (IST)", "calendar"], ["waiting", "Waiting now", "people"],
-    ["consultation", "In consultation", "doctor"], ["signed", "Signed visits · all time", "file"],
-  ];
-  const actions: [boolean, string, IconName, ClinicPage, string?][] = [
-    [roles.includes("reception"), "Register Patient", "addPerson", "patients", "register"],
-    [roles.includes("reception"), "Book Appointment", "calendar", "appointments", "booking"],
-    [roles.includes("doctor"), "Start Encounter", "doctor", "doctor"],
-    [roles.includes("clinician_reviewer"), "Review Notes", "file", "review"],
-    [roles.includes("billing"), "Open Billing", "billing", "billing"],
-    [roles.includes("pharmacy"), "Open Pharmacy", "pill", "pharmacy"],
-    [roles.includes("admin"), "Facility Setup", "box", "setup"],
-  ];
-  return <Data state={summary}>{(data) => <>
-    {page === "dashboard" && <section className="metrics" aria-label="Facility summary">{metrics.map(([key, label, icon]) =>
-      data[key] !== null && <div key={key} className="metric"><span className="metric-icon"><Icon name={icon} /></span>
-        <div><span>{label}</span><strong>{data[key]}</strong></div></div>)}</section>}
-    <div className={page === "dashboard" && data.queue ? "overview" : ""}>
-      {data.queue && <section className="panel queue"><h2>OPD Queue</h2><VisitTable queue rows={data.queue} />
-        {page === "queue" && <button className="action" type="button" onClick={refresh}>Refresh queue</button>}</section>}
-      {page === "dashboard" && <section className="panel quick"><h2>Quick Actions</h2><div className="quick-list">
-        {actions.filter(([allowed]) => allowed).map(([, label, icon, target, intent], i) =>
-          <button key={label} className={i ? "action" : "action primary"} onClick={() => open(target, intent)}><Icon name={icon} />{label}</button>)}
-        {!actions.some(([allowed]) => allowed) && <p>No workflow actions for this role.</p>}
-      </div></section>}
-    </div>
-  </>}</Data>;
+function Queue({ scope, intent, revision, refresh, open }: Props) {
+  const waiting = intent === "waiting";
+  const summary = useResource<Summary>(waiting ? null : scope + "dashboard/", revision);
+  const shift = useResource<{ worklist: Visit[] }>(waiting ? scope + "shift/" : null, revision);
+  return <section className="panel queue">
+    <div className="section-header"><h2>{waiting ? "Waiting in OPD" : "Active queue"}</h2>
+      <div className="row-actions">{waiting && <button className="action" onClick={() => open("queue")}>Full queue</button>}
+        <button className="action" type="button" onClick={refresh}>Refresh queue</button></div></div>
+    {waiting ? <Data state={shift}>{(data) => <VisitTable queue rows={data.worklist.filter((row) => row.status === "waiting")} />}</Data>
+      : <Data state={summary}>{(data) => <VisitTable queue rows={data.queue ?? []} />}</Data>}
+  </section>;
 }
 
-function Setup({ scope, refresh }: Props) {
-  return <div className="clinic-columns">
+function Setup(props: Props) {
+  const { scope, revision, refresh } = props;
+  return <><HospitalProfileEditor scope={scope} revision={revision} refresh={refresh} />
+    <div className="clinic-columns">
     <section className="panel"><h2>Departments</h2>
       <Form label="Create department" submit={async (data) => {
         await post(scope + "departments/", Object.fromEntries(data)); refresh(); return "Department saved.";
@@ -167,10 +173,10 @@ function Setup({ scope, refresh }: Props) {
         <Choices name="role" label="Role" options={roles.map(([id, text]) => [id, text])} />
       </Form>
     </section>
-  </div>;
+    </div><WorkflowSettings {...props} /></>;
 }
 
-function PatientSearch({ scope, chosen }: { scope: string; chosen?: (patient: Patient) => void }) {
+export function PatientSearch({ scope, chosen }: { scope: string; chosen?: (patient: Patient) => void }) {
   const [records, setRecords] = useState<Patient[]>();
   return <>
     <Form label="Search patients" submit={async (data) => {
@@ -183,47 +189,127 @@ function PatientSearch({ scope, chosen }: { scope: string; chosen?: (patient: Pa
   </>;
 }
 
-function Patients({ scope, open, intent }: Props) {
-  return <div className="clinic-columns">
-    <section className="panel"><h2>Patient search</h2><PatientSearch scope={scope} /></section>
-    <section className="panel"><h2>Register patient</h2>
-      <Form label="Register patient" submit={async (data) => {
-        const patient = await post<Patient>(scope + "patients/", Object.fromEntries(data));
-        return `Patient registered · P-${patient.id}`;
-      }}>
-        <label>Patient name<input name="name" required maxLength={150} autoFocus={intent === "register"} /></label>
-        <Field name="birth_date" label="Date of birth" type="date" /><Field name="phone" label="Phone (optional)" type="tel" required={false} />
-      </Form>
-      <button className="action" type="button" onClick={() => open("appointments", "booking")}>Go to booking</button>
-    </section>
-  </div>;
+function BookingPass({ scope, visit }: { scope: string; visit: number }) {
+  const [reference, show] = useState("");
+  return <>
+    <Form label={reference ? "Replace check-in reference" : "Show check-in QR and reference"} submit={async () => {
+      const pass = await post<{ reference: string }>(scope + `appointments/${visit}/check-in-pass/`, { reset: Boolean(reference) });
+      show(pass.reference); return "";
+    }} />
+    {reference && <div>
+      <QRCode value={reference} label="Patient check-in QR code" />
+      <p>Booking reference <strong>{reference}</strong></p>
+    </div>}
+  </>;
 }
 
-function AppointmentDesk({ scope, departments, revision, refresh }: Props) {
+function offsetDay(day: string, offset: number) {
+  const value = new Date(`${day}T12:00:00+05:30`);
+  value.setUTCDate(value.getUTCDate() + offset);
+  return clinicDate(value);
+}
+
+function AppointmentDesk({ scope, departments, intent, open, revision, refresh, roles }: Props) {
+  const [date, setDate] = useState(clinicDate);
+  const [days, setDays] = useState(7);
+  const [doctorFilter, setDoctorFilter] = useState("");
+  const [bookingDay, setBookingDay] = useState(clinicDate);
+  const booking = useRef<HTMLHeadingElement>(null);
   const doctors = useResource<Doctor[]>(scope + "doctors/", revision);
-  const visits = useResource<Visit[]>(scope + "appointments/", revision);
-  const [patient, choose] = useState<Patient>();
+  const visits = useResource<Visit[]>(intent === "today" ? null : scope + "appointments/" +
+    (days ? `?from=${encodeURIComponent(date)}&days=${days}` : ""), revision);
+  const doctorId = /^doctor-(\d+)$/.exec(intent ?? "")?.[1];
+  const patientIntent = /^patient-(\d+)(?:-enquiry-(\d+))?$/.exec(intent ?? "");
+  const patientId = patientIntent?.[1];
+  const enquiryId = patientIntent?.[2] ?? /^enquiry-(\d+)$/.exec(intent ?? "")?.[1];
+  const enquiry = useResource<Enquiry>(enquiryId ? scope + `enquiries/${enquiryId}/` : null, revision);
+  const walkIn = intent === "walk-in";
+  const arrivalTime = useState(() => new Date().toISOString())[0];
+  const preselected = useResource<{ patient: Patient }>(patientId ? scope + `patients/${patientId}/` : null);
+  const [selectedPatient, choose] = useState<Patient>();
+  const patient = selectedPatient ?? preselected.value?.patient;
+  const todayRows = useResource<{ worklist: Visit[]; date: string }>(intent === "today" ? scope + "shift/" : null, revision);
+
   const [managed, manage] = useState<Visit>();
+  const canBook = roles.includes("reception");
+  const schedule = <section className="panel appointment-schedule">
+    <div className="section-header"><h2>Appointment schedule</h2>
+      <div className="row-actions" role="group" aria-label="Schedule view">
+        {[[1, "Day"], [7, "Week"], [0, "Recent visits"]].map(([value, label]) =>
+          <button key={value} type="button" className={value === days ? "action primary" : "action"}
+            aria-pressed={days === value} onClick={() => setDays(Number(value))}>{label}</button>)}
+      </div>
+    </div>
+    <div className="desk-filters">
+      {days !== 0 && <>
+        <label>{days === 7 ? "Week starting (IST)" : "Schedule date (IST)"}<input type="date" value={date}
+          min="1900-01-01" max="9998-12-31" onChange={(event) => { if (event.target.value) setDate(event.target.value); }} /></label>
+        <div className="row-actions">
+          <button className="action" onClick={() => setDate(offsetDay(date, -days))}>Previous</button>
+          <button className="action" onClick={() => setDate(clinicDate())}>Today</button>
+          <button className="action" onClick={() => setDate(offsetDay(date, days))}>Next</button>
+        </div>
+      </>}
+      <label>Filter by doctor<select value={doctorFilter} onChange={(event) => setDoctorFilter(event.target.value)}>
+        <option value="">All doctors</option>
+        {doctors.value?.map((doctor) => <option key={doctor.user_id} value={doctor.user__username}>
+          {doctor.doctorprofile__display_name || doctor.user__username}
+        </option>)}
+      </select></label>
+    </div>
+    <Data state={visits}>{(visits) => {
+      const rows = visits.filter((visit) => !doctorFilter || visit.doctor === doctorFilter);
+      if (!days) return <VisitTable rows={rows} select={canBook ? manage : undefined} />;
+      return <div className="schedule-days">
+        {Array.from({ length: days }, (_, index) => {
+          const day = offsetDay(date, index);
+          const entries = rows.filter((visit) => clinicDate(visit.scheduled_at) === day);
+          return <section key={day} className="schedule-day">
+            <div className="section-header"><h3><time dateTime={day}>{new Intl.DateTimeFormat("en-IN", {
+              weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata",
+            }).format(new Date(`${day}T12:00:00+05:30`))}</time></h3>
+              {canBook && <button className="action" aria-label={`Book on ${day}`} onClick={() => {
+                setBookingDay(day);
+                booking.current?.focus();
+              }}>Book on this date</button>}
+            </div>
+            {entries.length ? <VisitTable rows={entries} select={canBook ? manage : undefined} />
+              : <p className="muted">No scheduled visits.</p>}
+          </section>;
+        })}
+      </div>;
+    }}</Data>
+  </section>;
   return <>
+    {!intent && schedule}
     <div className="clinic-columns">
       <section className="panel"><h2>Find patient for booking</h2><PatientSearch scope={scope} chosen={choose} /></section>
-      <section className="panel"><h2>Book appointment</h2>
+      <section className="panel"><h2 ref={booking} tabIndex={-1}>{walkIn ? "Check in walk-in" : "Book appointment"}</h2>
+        {enquiry.value && <p>Enquiry · {enquiry.value.name}</p>}
+        {enquiry.error && <p role="alert" className="live-error">{enquiry.error}</p>}
         <p>{patient ? `${patient.name} · P-${patient.id}` : "Select a patient to book."}</p>
-        <Data state={doctors}>{(staff) => <Form label="Book appointment"
-          disabled={!patient || !staff.length || !departments.length} submit={async (data) => {
+        {preselected.error && <p role="alert" className="live-error">{preselected.error}</p>}
+        <Data state={doctors}>{(staff) => <Form label={walkIn ? "Check in walk-in" : "Book appointment"}
+          disabled={!patient || !staff.length || !departments.length || Boolean(enquiryId && (!enquiry.value || enquiry.value.completed_at))} submit={async (data) => {
             await post(scope + "appointments/", {
-              patient: patient?.id, department: data.get("department"), doctor: data.get("doctor"), scheduled_at: scheduledAt(data),
-            }); refresh(); return "Appointment booked.";
+              patient: patient?.id, department: data.get("department"), doctor: data.get("doctor"), scheduled_at: walkIn ? arrivalTime : scheduledAt(data),
+              walk_in: walkIn, enquiry: enquiryId,
+            }); refresh(); return walkIn ? "Walk-in checked in." : "Appointment booked.";
           }}>
           <Choices label="Department" name="department" options={departments.map(({ id, name }) => [id, name])} />
-          <Choices label="Doctor" name="doctor" options={staff.map((doctor) => [doctor.user_id, doctor.user__username])} />
-          <AppointmentDateFields />
+          <Choices label="Doctor" name="doctor" initial={doctorId} options={staff.map((doctor) => [doctor.user_id, doctor.doctorprofile__display_name || doctor.user__username])} />
+          {!walkIn && <AppointmentDateFields key={bookingDay} initial={new Date(`${bookingDay}T09:00:00+05:30`)} />}
         </Form>}</Data>
       </section>
     </div>
-    <section className="panel queue"><h2>Appointment list</h2><Data state={visits}>{(rows) =>
-      <VisitTable rows={rows} select={manage} />}</Data></section>
-    {managed && <section className="panel" key={managed.id}><h2>Manage V-{managed.id}</h2>
+    {intent === "today" ? <section className="panel queue">
+      <div className="section-header"><h2>Today’s appointments</h2>
+        <button className="action" onClick={() => open("appointments")}>All appointments</button></div>
+      <Data state={todayRows}>{(data) => <VisitTable rows={data.worklist.filter(
+        (row) => !row.walk_in && row.status !== "cancelled" && clinicDate(row.scheduled_at) === data.date)} select={canBook ? manage : undefined} />}</Data>
+    </section> : intent && schedule}
+    {managed && <Drawer title={`Manage V-${managed.id} · ${managed.patient}`} key={managed.id} close={() => manage(undefined)}>
+      <BookingPass scope={scope} visit={managed.id} />
       <Form label="Check in" submit={async () => {
         await post(scope + `appointments/${managed.id}/change/`, { action: "check-in" }); refresh(); return "Checked in.";
       }} />
@@ -236,7 +322,7 @@ function AppointmentDesk({ scope, departments, revision, refresh }: Props) {
         if (!window.confirm("Cancel this appointment?")) return "";
         await post(scope + `appointments/${managed.id}/change/`, { action: "cancel" }); refresh(); return "Appointment cancelled.";
       }} />
-    </section>}
+    </Drawer>}
   </>;
 }
 
@@ -270,7 +356,7 @@ function Encounter({ scope, visit, page, refresh, setDirty }: {
 
 function Billing({ scope, visit }: { scope: string; visit: Visit }) {
   const path = scope + `appointments/${visit.id}/bill/`;
-  const result = useResource<{ bill: Bill | null }>(path);
+  const result = useResource<{ bill: Bill | null; has_invoice: boolean }>(path);
   const [issued, setIssued] = useState<Bill>();
   const [items, setItems] = useState([{ id: 0, description: "", amount: "" }]);
   const [nextId, setNext] = useState(1);
@@ -280,6 +366,7 @@ function Billing({ scope, visit }: { scope: string; visit: Visit }) {
   }, 0);
   return <Data state={result}>{(data) => {
     const bill = issued ?? data.bill;
+    if (data.has_invoice) return <p role="status">Open the existing account in Invoices and payments below.</p>;
     if (bill) return <>
       <article className="receipt">
         <h2>Bill {bill.number}</h2><p>{bill.patient}</p>
@@ -310,9 +397,9 @@ function Billing({ scope, visit }: { scope: string; visit: Visit }) {
   }}</Data>;
 }
 
-function VisitDesk({ scope, revision, page, leave, setDirty, refresh }: Props) {
+function VisitDesk({ scope, revision, page, intent, leave, setDirty, refresh }: Props) {
   const visits = useResource<Visit[]>(scope + "appointments/", revision);
-  const [visitId, setVisit] = useState("");
+  const [visitId, setVisit] = useState(/^visit-(\d+)$/.exec(intent ?? "")?.[1] ?? "");
   return <section className="panel">
     {page === "billing" && <button className="action" type="button" onClick={refresh}>Refresh visits</button>}
     <Data state={visits}>{(rows) => {
@@ -328,20 +415,43 @@ function VisitDesk({ scope, revision, page, leave, setDirty, refresh }: Props) {
           : "Billing is pending. An authorized clinician must sign the encounter note first. Refresh visits after sign-off."}</p>)}
       {visit && page !== "billing" &&
         <Encounter key={visit.id} scope={scope} page={page} visit={visit} refresh={refresh} setDirty={setDirty} />}
+      {visit && page === "doctor" && ["consultation", "complete"].includes(visit.status) &&
+        <Prescribe key={visit.id} scope={scope} visit={visit.id} refresh={refresh} />}
     </>;
   }}</Data></section>;
 }
 
 export function ClinicFlow(props: Props) {
   switch (props.page) {
-    case "dashboard":
-    case "queue": return <Overview {...props} />;
+    case "incidents": return <Incidents {...props} />;
+    case "purchasing": return <Purchasing {...props} />;
+    case "international": return <International {...props} />;
+    case "equipment": return <Equipment {...props} />;
+    case "theatre": return <Theatre {...props} />;
+    case "consent": return <Consent {...props} />;
+    case "transport": return <Transport {...props} />;
+    case "kiosk":
+    case "opd-display": return <StationLauncher {...props} />;
+    case "handover": return <Handover {...props} />;
+    case "housekeeping": return <Housekeeping {...props} />;
+    case "our-doctors": return <DoctorDirectory {...props} />;
+    case "dashboard": return <Shift {...props} />;
+    case "queue": return <Queue {...props} />;
     case "setup": return <Setup {...props} />;
+    case "patient-portal":
     case "patients": return <Patients {...props} />;
+    case "followups": return <FollowUps {...props} />;
+    case "enquiries": return <><Enquiries {...props} /><WorkflowTasks {...props} /></>;
+    case "integrations": return <Integrations {...props} />;
+    case "communications": return <Communications {...props} />;
+    case "campaigns": return <Campaigns {...props} />;
+    case "referrals": return <Referrals {...props} />;
+    case "feedback": return <PatientFeedback {...props} />;
+    case "care-review": return <CareReviewDesk {...props} />;
     case "appointments": return <AppointmentDesk {...props} />;
     case "doctor":
-    case "review":
-    case "billing": return <VisitDesk {...props} />;
+    case "review": return <VisitDesk {...props} />;
+    case "billing": return <><VisitDesk {...props} /><EncounterBilling {...props} /></>;
     case "documents": return <Documents scope={props.scope} roles={props.roles} />;
     default: return null;
   }
