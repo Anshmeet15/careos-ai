@@ -140,7 +140,7 @@ def home(request):
     return Response({
         "queue": queue_status(patient),
         "medicines": [{"id": row.pk, "name": row.medicine.name, "quantity": row.quantity,
-                       "instructions": row.instructions, "visit_at": row.visit.scheduled_at}
+                       "instructions": row.instructions, "visit_at": row.visit.scheduled_at, "visit_id": row.visit_id}
                       for row in medicines.select_related("medicine", "visit").order_by("-visit__scheduled_at", "pk")[:100]],
         "contacts": contacts(facility),
         "patient": patient.name,
@@ -152,9 +152,10 @@ def home(request):
             "id", "scheduled_at", "status", "department__name", "patientfeedback__id",
         )[:100]),
         "reports": [{"id": row.pk, "name": row.name, "result": row.result, "released_at": row.released_at,
-                     "has_report": bool(row.report_file)} for row in reports[:100]],
-        "bills": [bill_data(row) for row in Bill.objects.filter(visit__patient=patient).select_related("visit__patient")],
-        "invoices": [{"id": row.pk, "items": row.items, "total": str(row.total),
+                     "has_report": bool(row.report_file), "visit_id": row.visit_id} for row in reports[:100]],
+        "bills": [{**bill_data(row), "visit_id": row.visit_id}
+                  for row in Bill.objects.filter(visit__patient=patient).select_related("visit__patient")],
+        "invoices": [{"id": row.pk, "visit_id": row.visit_id, "items": row.items, "total": str(row.total),
                       "receipts": [{"id": receipt.pk, "amount": str(receipt.amount), "kind": receipt.kind}
                                    for receipt in row.invoicetransaction_set.all()]} for row in invoices],
     })

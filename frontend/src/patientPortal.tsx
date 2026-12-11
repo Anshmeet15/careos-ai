@@ -10,13 +10,14 @@ type Charges = { description: string; amount: string }[];
 type PortalData = ToolsData & {
   patient: string; facility: string; departments: Option[]; doctors: Option[];
   appointments: { id: number; scheduled_at: string; status: string; department__name: string; patientfeedback__id: number | null }[];
-  reports: { id: number; name: string; result: string; released_at: string; has_report: boolean }[];
-  bills: { number: string; receipt: string; items: Charges; total: string }[];
-  invoices: { id: number; items: Charges; total: string; receipts: { id: number; amount: string; kind: string }[] }[];
+  reports: { id: number; name: string; result: string; released_at: string; has_report: boolean; visit_id: number }[];
+  bills: { number: string; receipt: string; items: Charges; total: string; visit_id: number }[];
+  invoices: { id: number; items: Charges; total: string; visit_id: number; receipts: { id: number; amount: string; kind: string }[] }[];
 };
 
 const tools = [
   { id: "appointments", label: "Appointments", description: "Book a visit or review your appointments.", icon: "calendar" },
+  { id: "visit-history", label: "Visit history", description: "See completed visits and their records.", icon: "file" },
   { id: "my-reports", label: "Released reports", description: "View and download reports released by your care team.", icon: "file" },
   { id: "my-queue", label: "Queue status", description: "See your place in the outpatient queue.", icon: "people" },
   { id: "my-medicines", label: "My medicines", description: "Check prescriptions from signed visits.", icon: "pill" },
@@ -27,6 +28,42 @@ const tools = [
 
 function portalTool() {
   return tools.find((tool) => "#" + tool.id === window.location.hash);
+}
+
+const visitDate = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
+});
+
+function VisitHistory({ data }: { data: PortalData }) {
+  const visits = data.appointments.filter((visit) => visit.status === "complete");
+  return <section className="panel" aria-label="Completed visits">
+    {visits.length ? <ul className="portal-record-list">{visits.map((visit) => {
+      const reports = data.reports.filter((row) => row.visit_id === visit.id);
+      const medicines = data.medicines.filter((row) => row.visit_id === visit.id);
+      const bills = data.bills.filter((row) => row.visit_id === visit.id);
+      const invoices = data.invoices.filter((row) => row.visit_id === visit.id);
+      return <li key={visit.id}>
+        <h3>V-{visit.id} · {visit.department__name}</h3>
+        <p><time dateTime={visit.scheduled_at}>{visitDate.format(new Date(visit.scheduled_at))} IST</time> · Completed</p>
+        <dl>
+          <dt>Released reports</dt>
+          <dd>{reports.length ? reports.map((row) => row.name).join(", ") : "No reports released for this visit."}</dd>
+          <dt>Medicines</dt>
+          <dd>{medicines.length ? medicines.map((row) => row.name).join(", ") : "No medicines prescribed for this visit."}</dd>
+          <dt>Bills and receipts</dt>
+          <dd>{bills.map((row) => <div key={row.receipt}>Receipt {row.receipt} · ₹{row.total}</div>)}
+            {invoices.map((row) => <div key={row.id}>Invoice {row.id} · ₹{row.total}</div>)}
+            {!bills.length && !invoices.length && "No billing records for this visit."}
+          </dd>
+        </dl>
+        <div className="row-actions">
+          {!!reports.length && <a href="#my-reports">View reports</a>}
+          {!!medicines.length && <a href="#my-medicines">View medicines</a>}
+          {!!(bills.length || invoices.length) && <a href="#bills">View bills and receipts</a>}
+        </div>
+      </li>;
+    })}</ul> : <p>No completed visits yet.</p>}
+  </section>;
 }
 
 function PortalBody({ data, refresh }: { data: PortalData; refresh: () => void }) {
@@ -42,6 +79,7 @@ function PortalBody({ data, refresh }: { data: PortalData; refresh: () => void }
 
   const counts = {
     appointments: data.appointments.length, "my-reports": data.reports.length, "my-queue": data.queue.length,
+    "visit-history": data.appointments.filter((visit) => visit.status === "complete").length,
     "my-medicines": data.medicines.length, bills: data.bills.length + data.invoices.length,
   };
   if (!selected) return <>
@@ -49,6 +87,7 @@ function PortalBody({ data, refresh }: { data: PortalData; refresh: () => void }
       <div><p>{data.facility}</p><h1>Welcome, {data.patient}</h1>
         <p>Manage your appointments, reports, and receipts in one place.</p>
         <a className="action primary" href="#appointments"><Icon name="calendar" /> Book an appointment</a>
+        {" "}<a className="action" href="#visit-history">View visit history</a>
       </div>
     </section>
     <section className="portal-directory" aria-labelledby="portal-tools-title">
@@ -67,6 +106,7 @@ function PortalBody({ data, refresh }: { data: PortalData; refresh: () => void }
   let content;
   switch (selected.id) {
     case "appointments": content = <Appointments data={data} refresh={refresh} />; break;
+    case "visit-history": content = <VisitHistory data={data} />; break;
     case "my-reports": content = <Reports data={data} />; break;
     case "my-queue": content = <QueueStatus queue={data.queue} refresh={refresh} />; break;
     case "my-medicines": content = <Medicines medicines={data.medicines} />; break;

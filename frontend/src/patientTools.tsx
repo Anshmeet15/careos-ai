@@ -3,7 +3,7 @@ import { status } from "./workflow";
 
 export type ToolsData = {
   queue: { id: number; department: string; status: string; ahead: number }[];
-  medicines: { id: number; name: string; quantity: number; instructions: string; visit_at: string }[];
+  medicines: { id: number; name: string; quantity: number; instructions: string; visit_at: string; visit_id: number }[];
   contacts: { emergency_phone: string; reception_phone: string; opd_hours: string; address: string };
 };
 
