@@ -6,8 +6,8 @@ type Medicine = { id: number; name: string; stock: number };
 type Visit = { id: number; patient__name: string };
 type Movement = { id: number; medicine_id: number; returned_from: number | null; medicine: string; visit: number | null; patient: string | null; quantity: number; remaining: number; created_at: string };
 
-function StockForm({ path, visit, medicine, refresh }: {
-  path: string; visit?: Visit[]; medicine: Medicine; refresh: () => void;
+function StockForm({ path, visit, visitId, medicine, refresh }: {
+  path: string; visit?: Visit[]; visitId?: string; medicine: Medicine; refresh: () => void;
 }) {
   const request = useRef<{ id: string; signature: string } | null>(null);
   const dispensing = visit !== undefined;
@@ -25,7 +25,8 @@ function StockForm({ path, visit, medicine, refresh }: {
       refresh();
       return dispensing ? "Medicine dispensed." : "Stock received.";
     }}>
-    {dispensing && <label>Signed visit<select name="visit" required>
+    {dispensing && <label>Signed visit<select name="visit" required
+      defaultValue={visit.some((row) => String(row.id) === visitId) ? visitId : ""}>
       <option value="">Choose a signed visit</option>
       {visit.map((row) => <option key={row.id} value={row.id}>V-{row.id} · {row.patient__name}</option>)}
     </select></label>}
@@ -80,7 +81,7 @@ function TrackedMovement({ path, label, children, refresh }: {
   </Form>;
 }
 
-export function Pharmacy({ scope }: { scope: string }) {
+export function Pharmacy({ scope, visitId }: { scope: string; visitId?: string }) {
   const root = scope + "pharmacy/";
   const [revision, update] = useState(0);
   const [selected, select] = useState(0);
@@ -138,7 +139,7 @@ export function Pharmacy({ scope }: { scope: string }) {
         <h3>Dispense to a patient visit</h3>
         <Data state={visits}>{(rows) => <>
           {!rows.length && <p role="status">No signed visits are available.</p>}
-          <StockForm medicine={item} visit={rows} path={root + "medicines/" + item.id + "/movements/"} refresh={refresh} />
+          <StockForm medicine={item} visit={rows} visitId={visitId} path={root + "medicines/" + item.id + "/movements/"} refresh={refresh} />
         </>}</Data>
       </section>)}
     </div>

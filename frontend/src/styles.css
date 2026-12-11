@@ -60,9 +60,9 @@ th { background: #e8eef5; }
 th, td { padding: 8px clamp(5px,1vw,16px); }
 th:first-child { border-radius: 8px 0 0 0; }
 th:last-child { border-radius: 0 8px 0 0; }
-th:nth-child(1) { width: 14.7%; }
-th:nth-child(2) { width: 36.1%; }
-th:nth-child(3) { width: 28.1%; }
+.queue[aria-labelledby="queue-title"] th:nth-child(1) { width: 14.7%; }
+.queue[aria-labelledby="queue-title"] th:nth-child(2) { width: 36.1%; }
+.queue[aria-labelledby="queue-title"] th:nth-child(3) { width: 28.1%; }
 td { min-width: 0; height: 65px; border-bottom: 1px solid #dce4ed; overflow-wrap: anywhere; }
 tr:last-child td { border-bottom: 0; }
 td small { display: block; color: #465369; font-size: .9em; }
@@ -164,6 +164,30 @@ button.nav-item.current { background: #006a62; }
 .clinic-form [role=status] { margin-top: 9px; color: #175329; }
 .clinic-table-wrap { overflow-x: auto; }
 .clinic-table-wrap table { min-width: 480px; }
+.clinic-table-wrap .appointments-table { min-width: 620px; }
+.appointments-table :is(th, td):nth-last-child(-n+3) { white-space: nowrap; }
+.appointments-table td { height: auto; padding-block: 12px; }
+.appointments-table .manage-visit { min-height: 38px; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+.manage-visit:hover { background: #e8f5f3; }
+.appointment-management {
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid #c6d4e2;
+  border-radius: 14px;
+  background: #fff;
+  color: #072c3b;
+  box-shadow: 0 20px 60px rgb(10 33 53 / 30%);
+}
+.appointment-management::backdrop { background: rgb(10 32 49 / 48%); }
+.manage-header, .manage-body { padding: clamp(14px, 3vw, 24px); }
+.manage-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; background: #edf6f5; }
+.manage-header h2 { margin: 0 0 4px; }
+.manage-header p { margin: 0; overflow-wrap: anywhere; }
+.appointment-management .action { min-height: 40px; font-size: 15px; }
+.appointment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.manage-booked { margin-top: 14px; border-top: 1px solid #dce4ed; }
+.manage-booked form { padding-top: 8px; }
 .queue:has(+ .panel) { margin-bottom: 14px; }
 .clinical-note { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: #e8eef5; }
 .bill-line { display: grid; grid-template-columns: 2fr 1fr auto; align-items: end; gap: 8px; }

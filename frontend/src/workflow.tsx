@@ -6,8 +6,8 @@ import { DoctorDirectory } from "./doctorDirectory";
 import { Integrations } from "./integrations";
 import { Campaigns, Communications } from "./communications";
 import { CareReviewDesk, PatientFeedback, Referrals } from "./engagement";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Drawer, Patients, Shift, VisitStatus } from "./frontDesk";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Patients, Shift, VisitStatus } from "./frontDesk";
 import { post, useResource } from "./live";
 import { Prescribe } from "./pharmacy";
 import { EncounterBilling } from "./finance";
@@ -128,7 +128,7 @@ export function Data<T>({ state, children }: { state: { value?: T; error?: strin
 
 function VisitTable({ rows, select, queue = false }: { rows: Visit[]; select?: (visit: Visit) => void; queue?: boolean }) {
   if (!rows.length) return <p role="status">{queue ? "No patients in the active OPD queue." : "No appointments."}</p>;
-  return <div className="clinic-table-wrap"><table>
+  return <div className="clinic-table-wrap"><table className={queue ? undefined : "appointments-table"}>
     <thead><tr>{["Visit", "Patient", "Doctor", "Status", ...(!queue ? ["Scheduled", "Actions"] : [])]
       .map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{rows.map((visit) => <tr key={visit.id}>
@@ -137,7 +137,8 @@ function VisitTable({ rows, select, queue = false }: { rows: Visit[]; select?: (
       <td>{visit.doctor}<small>{visit.department}</small></td>
       <td><VisitStatus value={visit.status} /></td>
       {!queue && <><td>{appointmentDate.format(new Date(visit.scheduled_at))} · {appointmentTime.format(new Date(visit.scheduled_at))}</td><td>
-        {visit.status === "booked" && select && <button type="button" className="action" onClick={() => select(visit)}>Manage</button>}
+        {select && <button type="button" className="action manage-visit" aria-haspopup="dialog"
+          onClick={() => select(visit)}>Manage</button>}
       </td></>}
     </tr>)}</tbody>
   </table></div>;
@@ -226,11 +227,19 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
   const walkIn = intent === "walk-in";
   const arrivalTime = useState(() => new Date().toISOString())[0];
   const preselected = useResource<{ patient: Patient }>(patientId ? scope + `patients/${patientId}/` : null);
-  const [selectedPatient, choose] = useState<Patient>();
+  const [selectedPatient, choose] = useState<Pick<Patient, "id" | "name">>();
   const patient = selectedPatient ?? preselected.value?.patient;
   const todayRows = useResource<{ worklist: Visit[]; date: string }>(intent === "today" ? scope + "shift/" : null, revision);
 
-  const [managed, manage] = useState<Visit>();
+  const [selectedVisit, manage] = useState<Visit>();
+  const managed = (visits.value ?? todayRows.value?.worklist)?.find((row) => row.id === selectedVisit?.id) ?? selectedVisit;
+  const manageDialog = useRef<HTMLDialogElement>(null);
+  const manageHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const dialog = manageDialog.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    manageHeading.current?.focus();
+  }, [selectedVisit?.id]);
   const canBook = roles.includes("reception");
   const schedule = <section className="panel appointment-schedule">
     <div className="section-header"><h2>Appointment schedule</h2>
@@ -308,21 +317,48 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
       <Data state={todayRows}>{(data) => <VisitTable rows={data.worklist.filter(
         (row) => !row.walk_in && row.status !== "cancelled" && clinicDate(row.scheduled_at) === data.date)} select={canBook ? manage : undefined} />}</Data>
     </section> : intent && schedule}
-    {managed && <Drawer title={`Manage V-${managed.id} · ${managed.patient}`} key={managed.id} close={() => manage(undefined)}>
-      <BookingPass scope={scope} visit={managed.id} />
-      <Form label="Check in" submit={async () => {
-        await post(scope + `appointments/${managed.id}/change/`, { action: "check-in" }); refresh(); return "Checked in.";
-      }} />
-      <Form label="Reschedule" submit={async (data) => {
-        await post(scope + `appointments/${managed.id}/change/`, {
-          action: "reschedule", scheduled_at: scheduledAt(data),
-        }); refresh(); return "Appointment rescheduled.";
-      }}><AppointmentDateFields initial={new Date(managed.scheduled_at)} /></Form>
-      <Form label="Cancel appointment" submit={async () => {
-        if (!window.confirm("Cancel this appointment?")) return "";
-        await post(scope + `appointments/${managed.id}/change/`, { action: "cancel" }); refresh(); return "Appointment cancelled.";
-      }} />
-    </Drawer>}
+    {managed && <dialog className="appointment-management" ref={manageDialog}
+      aria-labelledby="manage-appointment-title" onClose={() => manage(undefined)}>
+      <header className="manage-header">
+        <div>
+          <h2 id="manage-appointment-title" tabIndex={-1} ref={manageHeading}>Manage V-{managed.id}</h2>
+          <p>{managed.patient} · {status[managed.status]}</p>
+        </div>
+        <button type="button" className="action" onClick={() => manageDialog.current?.close()}>Close</button>
+      </header>
+      <div className="manage-body">
+      <div className="appointment-actions">
+        <button className="action primary" type="button" onClick={() => {
+          choose({ id: managed.patient_id, name: managed.patient });
+          manageDialog.current?.close();
+          booking.current?.focus();
+        }}>Book follow-up</button>
+        {(managed.status === "waiting" || managed.status === "consultation") &&
+          <button className="action" type="button" onClick={() => open("queue")}>View OPD Queue</button>}
+        {managed.status === "complete" && roles.includes("billing") &&
+          <button className="action" type="button" onClick={() => open("billing", `visit-${managed.id}`)}>Open billing</button>}
+        {managed.status === "complete" && roles.includes("pharmacy") &&
+          <button className="action" type="button" onClick={() => open("pharmacy", String(managed.id))}>Go to Pharmacy</button>}
+      </div>
+      {(managed.status === "waiting" || managed.status === "consultation") && roles.includes("pharmacy") &&
+        <p>Pharmacy is available after clinician sign-off. Refresh Appointments after the visit is signed.</p>}
+      {managed.status === "booked" && <BookingPass scope={scope} visit={managed.id} />}
+      {managed.status === "booked" && <div className="manage-booked">
+        <Form label="Check in" submit={async () => {
+          await post(scope + `appointments/${managed.id}/change/`, { action: "check-in" }); refresh(); return "Checked in.";
+        }} />
+        <Form label="Reschedule" submit={async (data) => {
+          await post(scope + `appointments/${managed.id}/change/`, {
+            action: "reschedule", scheduled_at: scheduledAt(data),
+          }); refresh(); return "Appointment rescheduled.";
+        }}><AppointmentDateFields key={managed.scheduled_at} initial={new Date(managed.scheduled_at)} /></Form>
+        <Form label="Cancel appointment" submit={async () => {
+          if (!window.confirm("Cancel this appointment?")) return "";
+          await post(scope + `appointments/${managed.id}/change/`, { action: "cancel" }); refresh(); return "Appointment cancelled.";
+        }} />
+      </div>}
+      </div>
+    </dialog>}
   </>;
 }
 

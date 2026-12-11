@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { canOpenModule, crmGroups } from "./crmModules";
 import { Icon } from "./icons";
 import { ClinicFlow, type ClinicPage } from "./workflow";
@@ -288,7 +288,7 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
           </div>
         </section>}
         {scope && workspace.value && page === "laboratory" && <Laboratory key={scope} scope={scope} username={username} roles={roles} />}
-        {scope && workspace.value && page === "pharmacy" && <Pharmacy key={scope} scope={scope} />}
+        {scope && workspace.value && page === "pharmacy" && <Pharmacy key={scope + (navigation.intent ?? "")} scope={scope} visitId={navigation.intent} />}
         {scope && workspace.value && page === "inventory" && <Inventory key={scope} scope={scope} departments={workspace.value.departments} openPurchasing={() => open("purchasing")} />}
         {scope && workspace.value && page === "inpatient" && <Inpatient key={scope + (navigation.intent ?? "")} scope={scope} intent={navigation.intent} openHousekeeping={() => open("housekeeping")} />}
         {scope && workspace.value && page === "insurance" && <Insurance key={scope + (navigation.intent ?? "")} scope={scope} intent={navigation.intent} />}
