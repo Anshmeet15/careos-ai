@@ -1,9 +1,8 @@
-import { Incidents, International, Purchasing } from "./supportOperations";
-import { Consent, Equipment, Theatre, Transport } from "./clinicalOperations";
+import { International, Purchasing } from "./supportOperations";
+import { Consent, Equipment, Transport } from "./clinicalOperations";
 import { QRCode } from "./qrCode";
 import { Handover, Housekeeping, StationLauncher } from "./operations";
 import { DoctorDirectory } from "./doctorDirectory";
-import { Integrations } from "./integrations";
 import { Campaigns, Communications } from "./communications";
 import { CareReviewDesk, PatientFeedback, Referrals } from "./engagement";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -17,7 +16,7 @@ import { HospitalProfileEditor } from "./hospitalProfile";
 import { FollowUps } from "./followups";
 import { Documents } from "./documents";
 
-export type ClinicPage = "incidents" | "purchasing" | "international" | "equipment" | "theatre" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "patient-portal" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review" | "integrations";
+export type ClinicPage = "purchasing" | "international" | "equipment" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "patient-portal" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review";
 export type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string; walk_in: boolean; checked_in_at: string | null };
 export type Patient = { id: number; name: string; birth_date: string; phone?: string };
 type Department = { id: number; name: string };
@@ -459,11 +458,9 @@ function VisitDesk({ scope, revision, page, intent, leave, setDirty, refresh }: 
 
 export function ClinicFlow(props: Props) {
   switch (props.page) {
-    case "incidents": return <Incidents {...props} />;
     case "purchasing": return <Purchasing {...props} />;
     case "international": return <International {...props} />;
     case "equipment": return <Equipment {...props} />;
-    case "theatre": return <Theatre {...props} />;
     case "consent": return <Consent {...props} />;
     case "transport": return <Transport {...props} />;
     case "kiosk":
@@ -478,7 +475,6 @@ export function ClinicFlow(props: Props) {
     case "patients": return <Patients {...props} />;
     case "followups": return <FollowUps {...props} />;
     case "enquiries": return <><Enquiries {...props} /><WorkflowTasks {...props} /></>;
-    case "integrations": return <Integrations {...props} />;
     case "communications": return <Communications {...props} />;
     case "campaigns": return <Campaigns {...props} />;
     case "referrals": return <Referrals {...props} />;

@@ -46,17 +46,14 @@ export const crmGroups: { label: string; modules: readonly Module[] }[] = [
     { page: "handover", label: "Shift handover", icon: "file", roles: ["admin", "reception", "inpatient", "doctor", "clinician_reviewer"] },
     { page: "housekeeping", label: "Bed turnover", icon: "bed", roles: ["admin", "inpatient", "housekeeping"] },
     { page: "equipment", label: "Equipment maintenance", icon: "box", roles: [] },
-    { page: "theatre", label: "Theatre scheduling", icon: "calendar", roles: ["admin", "theatre", "doctor"] },
     { page: "consent", label: "Consent and signatures", icon: "file", roles: ["admin", "consent", "doctor", "clinician_reviewer"] },
     { page: "transport", label: "Patient transport", icon: "bed", roles: ["admin", "inpatient", "reception", "transport"] },
-    { page: "incidents", label: "Quality and incidents", icon: "file", roles: [] },
     { page: "purchasing", label: "Vendors and purchasing", icon: "billing", roles: ["admin", "inventory"] },
     { page: "international", label: "International patient desk", icon: "people", roles: ["admin", "international"] },
   ] },
   { label: "Administration", modules: [
     { page: "reports", label: "Reports", icon: "bars", roles: ["admin"] },
     { page: "setup", label: "Facility Setup", icon: "box", roles: ["admin"] },
-    { page: "integrations", label: "Integrations", icon: "box", roles: ["admin"] },
     { page: "audit", label: "Audit History", icon: "file", roles: ["admin"] },
   ] },
 ];
