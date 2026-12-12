@@ -1,0 +1,10 @@
+.env*
+.careos-local
+.git
+**/node_modules
+**/dist
+**/__pycache__
+ops
+docs
+**/Dockerfile
+**/gateway.conf

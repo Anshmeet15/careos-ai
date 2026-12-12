@@ -4,6 +4,12 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.getenv("DJANGO_DEBUG", "false") == "true"
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 ALLOWED_HOSTS += [host.strip() for host in os.getenv("DJANGO_EXTRA_HOSTS", "").split(",") if host.strip()]
+# Vercel sets VERCEL=1 and terminates HTTPS in front of Django.
+ON_VERCEL = os.getenv("VERCEL") == "1"
+if ON_VERCEL:
+    ALLOWED_HOSTS += [os.environ[name] for name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL")
+                      if os.getenv(name)]
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CAREOS_TIMING = os.getenv("CAREOS_TIMING", "false") == "true"
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -39,12 +45,13 @@ TEMPLATES = [{
 }]
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
-    "NAME": os.environ["POSTGRES_DB"],
+    "NAME": os.getenv("POSTGRES_DB") or os.environ["POSTGRES_DATABASE"],
     "USER": os.environ["POSTGRES_USER"],
     "PASSWORD": os.environ["POSTGRES_PASSWORD"],
     "HOST": os.getenv("POSTGRES_HOST", "db"),
     "PORT": os.getenv("POSTGRES_PORT", "5432"),
-    "OPTIONS": {"connect_timeout": 3},
+    # A hosted database can need longer than a local one to wake up, and is reached over the internet.
+    "OPTIONS": {"connect_timeout": 10, "sslmode": "require"} if ON_VERCEL else {"connect_timeout": 3},
 }}
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
@@ -62,11 +69,11 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_NAME = "careos_rebuild_session"
 CSRF_COOKIE_NAME = "careos_rebuild_csrf"
-SECURE_COOKIES = os.getenv("DJANGO_SECURE_COOKIES", "false") == "true"
+SECURE_COOKIES = ON_VERCEL or os.getenv("DJANGO_SECURE_COOKIES", "false") == "true"
 SESSION_COOKIE_SECURE = SECURE_COOKIES
 CSRF_COOKIE_SECURE = SECURE_COOKIES
 STATIC_URL = "/django-static/"
-STATIC_ROOT = "/srv/django-static"
+STATIC_ROOT = "/tmp/django-static" if ON_VERCEL else "/srv/django-static"
 USE_TZ = True
 TIME_ZONE = "UTC"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

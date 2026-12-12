@@ -24,3 +24,5 @@ coverage/
 /media/
 /logs/
 *.log
+
+.vercel
