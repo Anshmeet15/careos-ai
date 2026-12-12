@@ -7,7 +7,7 @@ type Order = {
   result: string; version: number; can_result: boolean; can_review: boolean; can_collect: boolean; can_release: boolean; has_report: boolean;
 };
 type Orders = { orders: Order[]; next_before: number | null };
-type Visit = { id: number; patient: string; doctor: string; status: string };
+type Visit = { id: number; patient: string; doctor_username: string; status: string };
 
 const labels = { ordered: "Ordered", collected: "Sample or scan complete", released: "Released", resulted: "Awaiting review", reviewed: "Reviewed" };
 
@@ -17,7 +17,7 @@ function OrderForm({ scope, username, update }: { scope: string; username: strin
   return <section className="panel">
     <h2>Order a test or scan</h2>
     <Data state={visits}>{(rows) => {
-      const eligible = rows.filter((visit) => visit.doctor === username && ["consultation", "complete"].includes(visit.status));
+      const eligible = rows.filter((visit) => visit.doctor_username === username && ["consultation", "complete"].includes(visit.status));
       if (!eligible.length) return <p role="status">Start an assigned encounter to order a test.</p>;
       return <Form label="Place order" reset submit={async (data) => {
         const visit = String(data.get("visit")), name = String(data.get("name")).trim(), modality = String(data.get("modality"));

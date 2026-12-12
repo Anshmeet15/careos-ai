@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as PasswordError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -92,10 +92,19 @@ class BillForm(serializers.Serializer):
     items = Item(many=True, min_length=1, max_length=20)
 
 
+def doctor_name(user, assignments):
+    for assignment in assignments:
+        profile = getattr(assignment, "doctorprofile", None)
+        if profile and profile.display_name:
+            return profile.display_name
+    return user.get_full_name() or user.get_username()
+
+
 def visit_data(visit):
     return {
         "id": visit.pk, "patient": visit.patient.name, "patient_id": visit.patient_id,
-        "department": visit.department.name, "doctor": visit.doctor.get_username(),
+        "department": visit.department.name, "doctor": doctor_name(visit.doctor, getattr(visit.doctor, "doctor_assignments", [])),
+        "doctor_username": visit.doctor.get_username(),
         "scheduled_at": visit.scheduled_at, "status": visit.status, "checked_in_at": visit.checked_in_at,
         "walk_in": visit.walk_in, "note_version": getattr(getattr(visit, "note", None), "version", None),
     }
@@ -113,7 +122,10 @@ def bill_data(bill):
 
 
 def visits_at(facility):
-    return Visit.objects.filter(patient__facility=facility).select_related("patient", "department", "doctor", "note")
+    profiles = RoleAssignment.objects.filter(facility=facility, role=Role.DOCTOR).select_related("doctorprofile")
+    return Visit.objects.filter(patient__facility=facility).select_related(
+        "patient", "department", "doctor", "note",
+    ).prefetch_related(Prefetch("doctor__roleassignment_set", queryset=profiles, to_attr="doctor_assignments"))
 
 
 @never_cache

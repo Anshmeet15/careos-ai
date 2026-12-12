@@ -260,7 +260,7 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
       </>}
       <label>Filter by doctor<select value={doctorFilter} onChange={(event) => setDoctorFilter(event.target.value)}>
         <option value="">All doctors</option>
-        {doctors.value?.map((doctor) => <option key={doctor.user_id} value={doctor.user__username}>
+        {doctors.value?.map((doctor) => <option key={doctor.user_id} value={doctor.doctorprofile__display_name || doctor.user__username}>
           {doctor.doctorprofile__display_name || doctor.user__username}
         </option>)}
       </select></label>
@@ -449,9 +449,9 @@ function VisitDesk({ scope, revision, page, intent, leave, setDirty, refresh }: 
           ? "This visit was cancelled."
           : "Billing is pending. An authorized clinician must sign the encounter note first. Refresh visits after sign-off."}</p>)}
       {visit && page !== "billing" &&
-        <Encounter key={visit.id} scope={scope} page={page} visit={visit} refresh={refresh} setDirty={setDirty} />}
+        <Encounter key={`note-${visit.id}`} scope={scope} page={page} visit={visit} refresh={refresh} setDirty={setDirty} />}
       {visit && page === "doctor" && ["consultation", "complete"].includes(visit.status) &&
-        <Prescribe key={visit.id} scope={scope} visit={visit.id} refresh={refresh} />}
+        <Prescribe key={`rx-${visit.id}`} scope={scope} visit={visit.id} refresh={refresh} />}
     </>;
   }}</Data></section>;
 }

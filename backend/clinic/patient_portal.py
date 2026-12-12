@@ -21,7 +21,7 @@ from .models import (
     Bill, Department, EncounterInvoice, Facility, HospitalProfile, LabOrder, Patient, PatientPortalAccount,
     Prescription, RoleAssignment, Visit, WorkflowRule,
 )
-from .workflow import bill_data, clean, conflict, event
+from .workflow import bill_data, clean, conflict, doctor_name, event
 
 Role = RoleAssignment.Role
 
@@ -146,8 +146,8 @@ def home(request):
         "patient": patient.name,
         "facility": facility.name,
         "departments": list(Department.objects.filter(facility=facility).order_by("name").values("id", "name")),
-        "doctors": [{"id": row.user_id, "name": row.user.get_full_name() or row.user.get_username()}
-                    for row in active_doctors(facility).select_related("user").order_by("user__username")],
+        "doctors": [{"id": row.user_id, "name": doctor_name(row.user, [row])}
+                    for row in active_doctors(facility).select_related("user", "doctorprofile").order_by("user__username")],
         "appointments": list(Visit.objects.filter(patient=patient).order_by("-scheduled_at").values(
             "id", "scheduled_at", "status", "department__name", "patientfeedback__id",
         )[:100]),
