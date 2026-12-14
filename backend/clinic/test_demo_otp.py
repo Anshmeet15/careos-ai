@@ -104,3 +104,59 @@ class DemoOTPTests(TestCase):
         cache.delete(self.client.session["demo_handle"])
         self.assertEqual(self.post({**self.registration, "code": second}).status_code, 409)
         self.assertFalse(PatientPortalAccount.objects.exists())
+
+    def test_report_code_is_scoped_and_single_use(self):
+        self.verify(self.registration)
+        self.client.logout()
+        url = "/api/v1/hospital/report-otp/"
+        payload = {"phone": self.registration["phone"]}
+        self.assertEqual(self.client.post(url, payload).status_code, 403)
+        code = self.post(payload, url).json()["demo_code"]
+        verify = dict(payload, code=code)
+        other = APIClient(HTTP_HOST="localhost")
+        self.assertEqual(other.post(url, verify, format="json").status_code, 409)
+        self.assertEqual(self.post(verify, url).json()["reports"], [])
+        self.assertEqual(self.post(verify, url).status_code, 409)
+        self.assertIsNone(self.client.get("/api/v1/auth/session/").json()["username"])
+        self.assertEqual(self.client.get("/api/v1/patient-portal/").status_code, 403)
+
+    def test_report_phone_shared_or_unknown(self):
+        from .models import Patient
+        self.verify(self.registration)
+        self.client.logout()
+        url = "/api/v1/hospital/report-otp/"
+        Patient.objects.create(facility=self.facility, name="Synthetic second", birth_date="2000-01-01",
+                               phone="+91 90000-00002")
+        for phone in [self.registration["phone"], "9000000099"]:
+            self.assertNotIn("demo_code", self.post({"phone": phone}, url).json())
+            self.assertEqual(self.post({"phone": phone, "code": "123456"}, url).status_code, 409)
+
+    def test_report_attempt_limit_and_expiry(self):
+        self.verify(self.registration)
+        self.client.logout()
+        url = "/api/v1/hospital/report-otp/"
+        payload = {"phone": self.registration["phone"]}
+        code = self.post(payload, url).json()["demo_code"]
+        wrong = "000000" if code != "000000" else "111111"
+        for _ in range(5):
+            self.assertEqual(self.post(dict(payload, code=wrong), url).status_code, 409)
+        self.assertEqual(self.post(dict(payload, code=code), url).status_code, 409)
+        code = self.post(payload, url).json()["demo_code"]
+        cache.delete(self.client.session["report_challenge"])
+        self.assertEqual(self.post(dict(payload, code=code), url).status_code, 409)
+
+    def test_preview_credentials_are_local_and_patient_only(self):
+        from secrets import token_urlsafe
+        from .models import Patient, PortalAccess
+        password = token_urlsafe(16)
+        user = get_user_model().objects.create_user(username="synthetic-patient", password=password)
+        patient = Patient.objects.create(facility=self.facility, name="Synthetic Portal Preview", birth_date="1990-01-01")
+        PortalAccess.objects.create(account=PatientPortalAccount.objects.create(patient=patient, user=user))
+        url = self.url + "?patient=1"
+        self.assertNotIn("patient", self.client.get(url).json())
+        with self.settings(LOCAL_DEMO_PATIENT_PASSWORD=password):
+            self.assertEqual(set(self.client.get(url).json()), {"patient"})
+            self.assertNotIn("patient", self.client.get(url, REMOTE_ADDR="192.0.2.1").json())
+            self.assertNotIn("patient", self.client.get(url, HTTP_X_FORWARDED_FOR="127.0.0.1").json())
+            grant_role(user=user, facility=self.facility, role=RoleAssignment.Role.RECEPTION)
+            self.assertNotIn("patient", self.client.get(url).json())

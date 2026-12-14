@@ -52,6 +52,12 @@ def sign_in(request):
         return JsonResponse({"detail": "Enter a username and password."}, status=400)
     credentials = dict(form.validated_data)
     workspace = credentials.pop("workspace", None)
+    from django.core.cache import cache
+    from django.utils.crypto import salted_hmac
+    key = "login:" + salted_hmac("login", request.META.get("REMOTE_ADDR", "")).hexdigest()
+    cache.add(key, 0, 60)
+    if cache.incr(key) > 20:
+        return JsonResponse({"detail": "Try again in a minute."}, status=429)
     user = authenticate(request, **credentials)
     if user is None:
         return JsonResponse({"detail": "Invalid username or password."}, status=401)
@@ -60,6 +66,8 @@ def sign_in(request):
     if workspace == "patient" and not is_patient_account(user):
         return JsonResponse({"detail": "Please sign in with a patient account."}, status=403)
     login(request, user)
+    if is_patient_account(user):
+        request.session.set_expiry(1800)
     return JsonResponse(session_data(request))
 
 

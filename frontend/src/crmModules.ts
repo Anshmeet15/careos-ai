@@ -34,7 +34,6 @@ export const crmGroups: { label: string; modules: readonly Module[] }[] = [
     { page: "documents", label: "Documents", icon: "file", roles: ["reception", "doctor", "clinician_reviewer"] },
   ] },
   { label: "Patient Engagement", modules: [
-    { page: "patient-portal", label: "Patient Portal", icon: "person", requiredRoles: ["admin", "reception"] },
     { page: "communications", label: "Communication Centre", icon: "file", roles: ["admin", "reception"] },
     { page: "referrals", label: "Referrals", icon: "people", roles: ["reception"] },
     { page: "feedback", label: "Feedback & Complaints", icon: "file", roles: ["reception"] },

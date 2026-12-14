@@ -135,16 +135,20 @@ if (launching) {
 }
 // Preserve bookmarked patient links while keeping every user service on the website.
 const legacyPatient = params.get("patient") === "1";
-if (legacyPatient && !preview && !params.has("station")) {
+const existing = legacyPatient && params.get("access") === "existing";
+if (legacyPatient && !existing && !preview && !params.has("station")) {
   const target = serviceHash(location.hash.slice(1));
-  const fallback = location.hash === "#patient-login" ? "#patient-login" :
-    params.get("access") === "new" ? "#portal-register" : "#user-login";
+  const fallback = params.get("access") === "new" ? serviceHash("appointments") : "#portal-services";
   history.replaceState(null, "", "/" + (serviceFor(target) ? target : fallback));
 }
 const crm = !legacyPatient && (params.get("crm") === "1" || Boolean(location.hash && !isPortalSection(location.hash)));
 createRoot(document.getElementById("root")!).render(
-  params.has("station") ? <PublicStation params={params} /> : preview ? <Dashboard /> : crm ? <LiveApp
+  params.has("station") ? <PublicStation params={params} /> : preview ? <Dashboard /> : existing ? <PatientChart/> : crm ? <LiveApp
     launched={params.get("crm") === "1"}
     requireSignIn={Boolean(window.history.state?.careosSignInRequired)}
   /> : <HospitalLanding />,
 );
+
+import { PatientChart } from "./patientChart";
+
+import "./design.css";

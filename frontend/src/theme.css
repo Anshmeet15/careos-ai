@@ -81,42 +81,6 @@ textarea {
 .hs .hs-access strong {
   font-size: 14px;
 }
-.hs #portal-services {
-  width: 100%;
-  max-width: none;
-  padding-inline: max(5%, calc((100% - 1280px) / 2));
-  background: radial-gradient(ellipse at 50% 85%, #16458a, var(--navy) 57%, var(--deep));
-}
-.hs #portal-services h2 {
-  color: white;
-  text-align: center;
-}
-.hs #portal-services h2 span {
-  color: #a5bfff;
-}
-.hs #portal-services .hs-card {
-  background: #ffffff10;
-  border-color: #ffffff29;
-  box-shadow: none;
-}
-.hs #portal-services .hs-card:hover {
-  background: #ffffff20;
-  border-color: #a5bfff;
-}
-.hs #portal-services .hs-card i {
-  background: #ffffff14;
-  color: #c5d7ff;
-}
-.hs #portal-services h3 {
-  color: white;
-}
-.hs #portal-services p {
-  color: #e0e9ff;
-}
-.hs #portal-services strong {
-  color: #ffb185;
-  font-size: 14px;
-}
 .hs #portal-about {
   border-block: 1px solid var(--line);
 }
@@ -519,19 +483,6 @@ textarea {
   .live-shell .crm-dashboard-banner {
     background-position: 65% center;
   }
-  .hs #portal-services .hs-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .hs #portal-services .hs-card {
-    padding: 16px 12px;
-  }
-  .hs #portal-services h3 {
-    font-size: 16px;
-  }
-  .hs #portal-services p {
-    font-size: 13px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .live-shell .nav-item {
@@ -601,19 +552,6 @@ textarea {
   font-weight: 600;
   color: #16623e;
 }
-.hs #portal-services .service-intro {
-  text-align: center;
-  margin: -14px 0 26px;
-  font-size: 14px;
-}
-@media (min-width: 1120px) {
-  .hs #portal-services .hs-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .hs #portal-services .hs-card {
-    padding: 20px;
-  }
-}
 @media (max-width: 740px) {
   .hs #website-care {
     scroll-margin-top: 66px;
@@ -632,10 +570,7 @@ textarea {
   }
 }
 
-@media (min-width: 960px) {
-  .hs #portal-services .hs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-.hs .hs-doctor-intro h2 { margin: 0 0 28px; }
+.hs .home-services { padding-block: clamp(22px, 3vw, 44px); }
 .hs .care-cards {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));

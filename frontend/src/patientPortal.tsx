@@ -16,9 +16,12 @@ type PortalData = ToolsData & {
 };
 
 const tools = [
+  { id: "surgeries", label: "Surgeries", description: "Explore procedures and request a callback.", icon: "doctor" },
+  { id: "video-consultation", label: "Instant Video Consultation", description: "Request a video consultation without signing in.", icon: "video" },
   { id: "our-doctors", label: "Our Doctors", description: "Find a doctor by name or specialty.", icon: "doctor" },
   { id: "appointments", label: "Appointments", description: "Book a visit or review your appointments.", icon: "calendar" },
   { id: "visit-history", label: "Visit history", description: "See completed visits and their records.", icon: "file" },
+  { id: "lab-tests", label: "Lab Tests", description: "Find tests, request a collection or check your reports.", icon: "lab" },
   { id: "my-reports", label: "Released reports", description: "View and download reports released by your care team.", icon: "file" },
   { id: "my-queue", label: "Queue status", description: "See your place in the outpatient queue.", icon: "people" },
   { id: "my-medicines", label: "My medicines", description: "Check prescriptions from signed visits.", icon: "pill" },
@@ -204,7 +207,66 @@ function Appointments({ data, refresh, doctor, department }: {
   );
 }
 
-function Reports({ data }: { data: PortalData }) {
+const reportPath = "hospital/report-otp/";
+type ReportResponse = { demo_code?: string; expires_in: number; reports?: PortalData["reports"] };
+
+export function LabReports() {
+  const info = useResource<{ sample: string }>(reportPath);
+  const [phone, setPhone] = useState("");
+  const [challenge, setChallenge] = useState<ReportResponse>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const reports = challenge?.reports;
+  useEffect(() => {
+    if (!reports || !challenge) return;
+    const timer = window.setTimeout(() => {
+      setChallenge(undefined);
+      setPhone("");
+      setError("Access expired. Verify your phone again.");
+    }, challenge.expires_in * 1000);
+    return () => window.clearTimeout(timer);
+  }, [reports, challenge]);
+  async function verify(code?: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try { setChallenge(await post<ReportResponse>(reportPath, { phone, code })); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  if (reports) return <div>
+    <button onClick={() => {
+      setChallenge(undefined);
+      setPhone("");
+      post(reportPath, { close: true }).catch(() => setError("Unable to close access. Please close the browser."));
+    }}>Close reports</button>
+    <Reports data={{ reports }} />
+  </div>;
+  return <form onSubmit={e => {
+    e.preventDefault();
+    verify(challenge ? String(new FormData(e.currentTarget).get("code")) : undefined);
+  }}>
+    <h3>View reports</h3>
+    <label>Registered mobile number<input type="tel" required value={phone} readOnly={!!challenge}
+      pattern="[0-9]{10}" maxLength={10} placeholder="10-digit mobile number" onChange={e => setPhone(e.target.value)} /></label>
+    {!challenge && info.value?.sample && <button type="button" onClick={() => setPhone(info.value!.sample)}>
+      Use demo number · {info.value.sample}</button>}
+    {challenge && <>
+      {challenge.demo_code ? <p>Local demo OTP <strong>{challenge.demo_code}</strong> · No SMS sent.</p> :
+        <p>If this number matches one registered patient, use the OTP sent to it. Otherwise contact reception.</p>}
+      <label>Enter OTP<input key={challenge.demo_code} name="code" required inputMode="numeric" pattern="[0-9]{6}"
+        maxLength={6} autoComplete="one-time-code" /></label>
+    </>}
+    {error && <p role="alert">{error}</p>}
+    <button disabled={busy} className="lab-primary">{busy ? "Please wait…" : challenge ? "Verify and view reports" : "Get OTP"}</button>
+    {challenge && <>
+      <button type="button" disabled={busy} onClick={() => verify()}>Resend OTP</button>
+      <button type="button" disabled={busy} onClick={() => { setChallenge(undefined); setError(""); }}>Change number</button>
+    </>}
+  </form>;
+}
+
+function Reports({ data }: { data: Pick<PortalData, "reports"> }) {
   return (
     <section className="panel" id="my-reports"><h2>Released reports</h2>
       {data.reports.length ? data.reports.map((row) => <article key={row.id}>
@@ -235,13 +297,16 @@ function Bills({ data }: { data: PortalData }) {
   );
 }
 
-type PatientDoctor = {
+export type PatientDoctor = {
+  department?:number; next_opening?:string|null;
   id: number; display_name: string; specialty: string; credentials: string; experience_years: number | null;
   subspecialty: string; has_photo: boolean; demo: boolean;
 };
 
-function OurDoctors({department, choose}: {department?: Option; choose: (id:number)=>void}) {
-  const directory = useResource<PatientDoctor[]>("patient-portal/doctors/");
+export function OurDoctors({ department, choose, guest = false }: {
+  department?: Option; choose: (id: number) => void; guest?: boolean;
+}) {
+  const directory = useResource<PatientDoctor[]>(guest ? "hospital/appointments/" : "patient-portal/doctors/");
   const [query, setQuery] = useState("");
   const [specialty, setSpecialty] = useState<string>();
   const [years, setYears] = useState(0);
@@ -264,7 +329,7 @@ function OurDoctors({department, choose}: {department?: Option; choose: (id:numb
         </select></label>
       </div>
       <ul>{results.map(d => <li className="panel" key={d.id}>
-        {d.has_photo ? <img loading="lazy" alt="" src={`/api/v1/patient-portal/doctors/${d.id}/photo/`}/> :
+        {d.has_photo ? <img loading="lazy" alt="" src={`/api/v1/${guest ? "hospital" : "patient-portal"}/doctors/${d.id}/photo/`}/> :
           <span className="portal-tool-icon"><Icon name="doctor" /></span>}
         <div><strong>{d.display_name}</strong><p>{d.specialty}</p>
           {d.demo && <small>Fictional demo profile</small>}
@@ -275,7 +340,7 @@ function OurDoctors({department, choose}: {department?: Option; choose: (id:numb
         </div>
       </li>)}</ul>
       {!results.length && <p role="status">{doctors.length ? "No matching doctors." : "Contact reception for the current doctor list."}</p>}
-      <a className="action" href={serviceHash("appointments")}>All appointments</a>
+      <a className="action" href={serviceHash("appointments")}>{guest ? "Book without choosing a doctor" : "All appointments"}</a>
     </section>;
   }}</Data>;
 }

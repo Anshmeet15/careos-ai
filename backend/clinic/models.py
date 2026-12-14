@@ -256,6 +256,7 @@ class SupplyMovement(models.Model):
 class Bed(models.Model):
     facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
     ward = models.CharField(max_length=100)
+    room = models.CharField(max_length=60, blank=True)
     label = models.CharField(max_length=60)
 
     class Meta:
@@ -355,7 +356,7 @@ class AdmissionPreauthorization(models.Model):
 
 # Register the workflow models with Django's app registry.
 from .workflow_models import (  # noqa: E402, F401
-    Bill, Campaign, CareReview, Communication, EncounterInvoice, Enquiry, FollowUp, IntegrationRun, InvoiceTransaction, MessageTemplate,
+    Bill, Campaign, CareReview, Communication, EncounterInvoice, Enquiry, LabRequest, FollowUp, IntegrationRun, InvoiceTransaction, MessageTemplate,
     Note, Patient, PatientConsent, PatientFeedback, Referral, ReferralContact, Visit, WorkflowRule, WorkflowTask,
 )
 
@@ -364,3 +365,80 @@ from .operations_models import (  # noqa: E402, F401
     GoodsReceipt, Incident, IncidentAttachment, InternationalCase, InternationalDeskSetting, PurchaseLimit, PurchaseRequest,
     Supplier, SupplierQuote, TheatreBooking, TheatreRoom, TransportRequest, TravelDocument,
 )
+
+
+class PortalAccess(models.Model):
+    account = models.OneToOneField(PatientPortalAccount, on_delete=models.PROTECT)
+    digest = models.CharField(max_length=128, blank=True)
+    expires = models.DateTimeField(null=True)
+    reminders = models.BooleanField(default=True)
+    correction = models.BooleanField(default=False)
+
+
+class ClinicHours(models.Model):
+    assignment = models.OneToOneField(RoleAssignment, on_delete=models.PROTECT)
+    department = models.ForeignKey(Department, on_delete=models.PROTECT)
+    location = models.CharField(max_length=100)
+    minutes = models.PositiveIntegerField()
+    weekly = models.JSONField()
+    exceptions = models.JSONField(default=dict)
+    staff_only = models.BooleanField(default=False)
+
+
+class PortalBooking(models.Model):
+    visit = models.ForeignKey("Visit", on_delete=models.PROTECT)
+    key = models.UUIDField(unique=True)
+    origin_visit = models.ForeignKey("Visit", null=True, on_delete=models.PROTECT, related_name="+")
+    action = models.CharField(max_length=20)
+    scheduled_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ChartEntry(models.Model):
+    visit = models.ForeignKey("Visit", on_delete=models.PROTECT)
+    kind = models.CharField(max_length=24)
+    title = models.CharField(max_length=150)
+    day = models.DateField()
+    status = models.CharField(max_length=24)
+    instructions = models.TextField(blank=True)
+    clinician = models.ForeignKey(RoleAssignment, null=True, on_delete=models.PROTECT)
+    followup = models.ForeignKey("FollowUp", null=True, on_delete=models.PROTECT)
+    published = models.BooleanField(default=False)
+    theatre = models.OneToOneField(TheatreBooking, null=True, on_delete=models.PROTECT)
+    regimen = models.JSONField(default=dict)
+    archive = models.FileField(blank=True, max_length=160)
+    checksum = models.CharField(max_length=64, blank=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["visit", "checksum"], condition=~models.Q(checksum=""),
+                                               name="unique_visit_archive")]
+
+
+class ChartRevision(models.Model):
+    entry = models.ForeignKey(ChartEntry, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    snapshot = models.JSONField()
+
+
+class ArchiveIntake(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
+    source = models.CharField(max_length=80)
+    external_id = models.CharField(max_length=120)
+    day = models.DateField()
+    category = models.CharField(max_length=60)
+    original = models.FileField(max_length=160)
+    checksum = models.CharField(max_length=64)
+    entry = models.ForeignKey(ChartEntry, null=True, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["facility", "source", "external_id"],
+                                               name="archive_intake_identity")]
+
+
+class PortalRequest(models.Model):
+    enquiry = models.OneToOneField(Enquiry, on_delete=models.PROTECT)
+    doctor = models.ForeignKey(RoleAssignment, null=True, on_delete=models.PROTECT)
+    message = models.CharField(max_length=600)

@@ -2,7 +2,7 @@
 import { post, useResource } from "./live";
 import { Data, Form } from "./workflow";
 
-type Bed = { id: number; ward: string; label: string; occupied: boolean; needs_cleaning: boolean };
+type Bed = { id: number; ward: string; room:string; label: string; occupied: boolean; needs_cleaning: boolean };
 type Visit = { id: number; patient__name: string };
 type Admission = {
   id: number; visit: number; patient: string; ward: string; bed_label: string;
@@ -83,10 +83,11 @@ export function Inpatient({ scope, intent, openHousekeeping }: { scope: string; 
           <option value="all">All beds</option><option value="occupied">Occupied</option><option value="available">Available</option>
         </select></label>
         <Form label="Add bed" reset submit={async (data) => {
-          await post(root + "beds/", { ward: data.get("ward"), label: data.get("bed_label") });
+          await post(root + "beds/", { ward: data.get("ward"), room:data.get("room"), label: data.get("bed_label") });
           refresh(); return "Bed saved.";
         }}>
           <label>Ward<input name="ward" maxLength={100} required /></label>
+          <label>Room number<input name="room" maxLength={60}/></label>
           <label>Bed label<input name="bed_label" maxLength={60} required /></label>
         </Form>
         <Data state={beds}>{(rows) => rows.length ? <>
@@ -95,7 +96,7 @@ export function Inpatient({ scope, intent, openHousekeeping }: { scope: string; 
             && <p role="status">No {filter} beds.</p>}
           <table><thead><tr><th scope="col">Ward</th><th scope="col">Bed</th><th scope="col">Status</th></tr></thead>
             <tbody>{rows.filter((bed) => filter === "all" || (filter === "occupied" ? bed.occupied : !bed.occupied && !bed.needs_cleaning)).map((bed) => <tr key={bed.id}>
-              <td>{bed.ward}</td><td>{bed.label}</td>
+              <td>{bed.ward} {bed.room}</td><td>{bed.label}</td>
               <td><span className={bed.occupied || bed.needs_cleaning ? "status waiting" : "status consulting"}>{bed.occupied ? "Occupied" : bed.needs_cleaning ? "Pending housekeeping" : "Available"}</span></td>
             </tr>)}</tbody></table>
         </> : <p role="status">No beds configured.</p>}</Data>

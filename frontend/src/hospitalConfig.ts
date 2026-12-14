@@ -35,29 +35,12 @@ export const brand: PublicBrand = {
   articles: [],
   social: [],
   departments: {
-    "General Medicine": { description: "A place to start for general health concerns and follow-up visits." },
+    "General Medicine": { description: "A place to start for general health concerns and follow-up visits.", more:"Request an outpatient consultation, arrange a follow-up or review previous reports with a doctor." },
   },
   faqs: [
-    [
-      "How do I book an appointment?",
-      "Sign in, choose Book Appointment and choose a department, doctor and time in IST. Review the details and confirm. Your visit appears in My appointments.",
-    ],
-    [
-      "How do I register as a new patient?",
-      "Choose User Login, then Register. Enter your name, birth date and mobile number. Email is optional. Follow the verification steps to access services on this website.",
-    ],
-    [
-      "Where can I find my lab reports?",
-      "Select View Lab Reports under Services. Only reports released by your care team appear here.",
-    ],
-    [
-      "How can I check my OPD queue position?",
-      "After check-in, select Track OPD Queue to see how many visits are ahead of you.",
-    ],
-    ["Where are my previous prescriptions?", "Select View Prescriptions to see prescriptions from signed visits."],
-    [
-      "What if I forget my username?",
-      "Select User Login, choose Password and then Use name and date of birth. Enter your original password. If you still need help, contact reception.",
-    ],
+    ["How do I activate my patient account or recover access?", "Visit reception with identification. After verification, reception can recover your User ID and issue a one-time activation link to set a new password."],
+    ["How do I book an appointment?", "Choose Book Appointment, enter your details and preferred time. Reception will call to confirm."],
+    ["How do I request a lab test?", "Choose Lab Tests, add tests to your cart and select a centre visit or home collection."],
+    ["Where can I find my lab reports?", "Choose Reports and verify your registered mobile number with an OTP. Only released reports are available."],
   ],
 };

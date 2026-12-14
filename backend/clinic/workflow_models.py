@@ -246,3 +246,18 @@ class IntegrationRun(models.Model):
     succeeded = models.BooleanField(default=False)
     detail = models.CharField(max_length=160)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class LabRequest(models.Model):
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT, null=True)
+    guest_facility = models.ForeignKey(Facility, on_delete=models.PROTECT, null=True)
+    guest_name = models.CharField(max_length=150, blank=True)
+    items = models.JSONField(default=list)
+    mode = models.CharField(max_length=12)
+    phone = models.CharField(max_length=30)
+    address = models.CharField(max_length=300, blank=True)
+    preferred = models.DateTimeField(null=True)
+    prescription = models.BinaryField(null=True)
+    mime = models.CharField(max_length=16, blank=True)
+    status = models.CharField(max_length=16, default="pending", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)

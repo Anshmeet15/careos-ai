@@ -95,9 +95,26 @@ def challenge(request):
     if request.method == "GET":
         if not facility:
             return Response({"enabled": False})
+        if request.query_params.get("patient") == "1":
+            password = getattr(settings, "LOCAL_DEMO_PATIENT_PASSWORD", "")
+            account = PatientPortalAccount.objects.select_related("user").filter(
+                patient__facility=facility, patient__name="Synthetic Portal Preview",
+                user__username="synthetic-patient", user__is_active=True, user__is_staff=False,
+                user__is_superuser=False, user__roleassignment__isnull=True, portalaccess__digest="",
+            ).first()
+            if password and account and account.user.check_password(password):
+                return Response({"patient": {"username": account.user.username, "password": password}})
+            return Response({"enabled": False})
         sample = lookup(facility, SAMPLE_PHONE)
-        return Response({"enabled": True, "sample": SAMPLE_PHONE if sample else "",
-                         "email": SAMPLE_EMAIL if sample and sample.user.email == SAMPLE_EMAIL else ""})
+        options = {"enabled": True, "sample": SAMPLE_PHONE if sample else "",
+                   "email": SAMPLE_EMAIL if sample and sample.user.email == SAMPLE_EMAIL else ""}
+        password = getattr(settings, "LOCAL_DEMO_STAFF_PASSWORD", "")
+        if password and RoleAssignment.objects.filter(
+            facility=facility, user__username="synthetic-demo", user__is_active=True,
+            user__is_superuser=False,
+        ).exists():
+            options["staff"] = {"username": "synthetic-demo", "password": password}
+        return Response(options)
     if not facility:
         raise Http404
     if not isinstance(request.data, dict):

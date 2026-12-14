@@ -82,48 +82,22 @@ function Registration({ scope, open, refresh, close, intent }: Props & { close: 
   </Drawer>;
 }
 
-function PortalAccess({ scope, id }: { scope: string; id: number }) {
-  const [revision, refresh] = useState(0);
-  const path = scope + `patients/${id}/portal-account/`;
-  const access = useResource<{ account: { username: string; active: boolean } | null }>(path, revision);
-  return <section className="panel profile-card" aria-label="Patient portal access">
-    <h2>Patient portal access</h2>
-    <Data state={access}>{({ account }) => account ? <>
-      <p role="status">Portal access {account.active ? "active" : "inactive"}.</p>
-      <p>Patient username <strong>{account.username}</strong></p>
-    </> : <>
-      <p>This patient has no portal account.</p>
-      <Form label="Create portal account" reset submit={async (data) => {
-        await post(path, Object.fromEntries(data));
-        refresh((previous) => previous + 1);
-        return "Portal account created.";
-      }}>
-        <label>Patient username<input name="username" maxLength={150} required autoComplete="off" /></label>
-        <label>Initial password<input type="password" name="password" required maxLength={1024} autoComplete="new-password" /></label>
-      </Form>
-    </>}</Data>
-    <p>Patients sign in through the portal link on the CareOS starting page.</p>
-  </section>;
-}
-
-function PatientProfile({ scope, intent, open, roles, page }: Props) {
+function PatientProfile({ scope, intent, open, roles }: Props) {
   const id = intent?.slice("profile-".length);
   const profile = useResource<Profile>(scope + `patients/${id}/`);
-  const portal = page === "patient-portal";
   return <>
-    <button className="action back-button" onClick={() => open(portal ? "patient-portal" : "patients")}>← Patient directory</button>
+    <button className="action back-button" onClick={() => open("patients")}>← Patient directory</button>
     <Data state={profile}>{({ patient, timeline, reports }) => <>
       <section className="panel profile-card">
         <div className="section-header">
           <div><h2>{patient.name}</h2><p className="muted">P-{patient.id} · Date of birth {patient.birth_date} · Phone {patient.phone || "—"}</p></div>
-          {!portal && <div className="row-actions">
+          <div className="row-actions">
             <button className="action" onClick={() => open("followups", `patient-${patient.id}`)}>Create follow-up</button>
             <button className="action primary" onClick={() => open("appointments", `patient-${patient.id}`)}>Book appointment</button>
-          </div>}
+          </div>
         </div>
       </section>
-      {roles.includes("admin") && roles.includes("reception") && <PortalAccess scope={scope} id={patient.id} />}
-      {!portal && <>
+      <AccessPanel key={patient.id} path={scope+"patients/"+patient.id+"/access/"} />
       <section className="panel profile-card"><h2>Released reports</h2>
         {reports.length ? <ul>{reports.map((report) => {
           const url = `/api/v1/${scope}patients/${patient.id}/reports/${report.id}/`;
@@ -140,16 +114,19 @@ function PatientProfile({ scope, intent, open, roles, page }: Props) {
         {timeline.length ? <ol className="timeline">{timeline.map((entry) => <li key={entry.id}>
           <strong>{entry.label}</strong><span className="muted">{dateTime.format(new Date(entry.at))} IST</span>
           {entry.detail && <p>{entry.detail}</p>}
+          {entry.id.startsWith("appointment-") && <div className="row-actions">
+            <button className="action" onClick={()=>open("appointments", entry.id)}>Open V-{entry.id.slice(12)}</button>
+            {roles.includes("billing") && <button className="action" onClick={()=>open("billing","visit-"+entry.id.slice(12))}>Billing</button>}
+            {roles.includes("doctor") && <button className="action" onClick={()=>open("doctor","visit-"+entry.id.slice(12))}>Doctor Desk</button>}
+          </div>}
         </li>)}</ol> : <p role="status">No activity recorded for this patient.</p>}
       </section>
-      </>}
     </>}</Data>
   </>;
 }
 
 function PatientDirectory(props: Props) {
   const { scope, revision } = props;
-  const portal = props.page === "patient-portal";
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [registration, setRegistration] = useState(props.intent === "register" || Boolean(props.intent?.startsWith("enquiry-")));
@@ -166,10 +143,10 @@ function PatientDirectory(props: Props) {
     return () => { current = false; window.clearTimeout(timer); };
   }, [scope, key, query, page]);
   return <>
-    {portal ? <p className="muted">Select a patient to check or set up their portal access.</p> : <header className="section-header">
+    <header className="section-header">
       <div><h1>Patients</h1><p className="muted">Find and manage patients at this facility.</p></div>
       <button className="action primary" onClick={() => setRegistration(true)}>+ New patient</button>
-    </header>}
+    </header>
     <section className="panel directory" aria-label="Patient directory">
       <label className="search directory-search"><Icon name="search" /><span className="sr-only">Search by name, patient ID or phone</span>
         <input type="search" placeholder="Search by name, patient ID or phone" maxLength={150} value={query}
@@ -178,7 +155,7 @@ function PatientDirectory(props: Props) {
         <div className="clinic-table-wrap" tabIndex={0} role="region" aria-label="Patient directory results"><table className="desk-table patient-table" role="table">
           <thead role="rowgroup"><tr role="row">{["Patient name", "Patient ID", "Phone", "Last visit", "Next appointment"].map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
           <tbody role="rowgroup">{data.records.map((patient) => <tr key={patient.id} role="row">
-            <td role="cell"><button className="text-action" onClick={() => props.open(portal ? "patient-portal" : "patients", `profile-${patient.id}`)}>{patient.name}</button></td>
+            <td role="cell"><button className="text-action" onClick={() => props.open("patients", `profile-${patient.id}`)}>{patient.name}</button></td>
             <td role="cell" data-label="Patient ID">P-{patient.id}</td><td role="cell" data-label="Phone">{patient.phone || "—"}</td>
             <td role="cell" data-label="Last visit">{patient.last_visit ? day.format(new Date(patient.last_visit)) : "—"}</td>
             <td role="cell" data-label="Next appointment">{patient.next_appointment ? dateTime.format(new Date(patient.next_appointment)) : "—"}</td>
@@ -310,3 +287,5 @@ export function Shift({ scope, open, roles, revision, refresh }: Props) {
     </Drawer>}
   </>}</Data>;
 }
+
+import { AccessPanel } from "./chartStaff";

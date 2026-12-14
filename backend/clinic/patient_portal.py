@@ -21,9 +21,8 @@ from rest_framework.response import Response
 from .access import facility_scope
 from .automation_queue import schedule
 from .engagement import SurveyForm, survey
-from .laboratory import open_report, report_text
 from .models import (
-    AuditEvent, DoctorProfile, Bill, Department, EncounterInvoice, Facility, HospitalProfile, LabOrder, Patient, PatientPortalAccount,
+    AuditEvent, DoctorProfile, Bill, Department, EncounterInvoice, Facility, HospitalProfile, Patient, PatientPortalAccount,
     Prescription, RoleAssignment, Visit, WorkflowRule,
 )
 from .workflow import PatientForm, bill_data, clean, conflict, doctor_name, event
@@ -44,7 +43,7 @@ class AppointmentForm(serializers.Serializer):
 
 def account_for(request):
     account = PatientPortalAccount.objects.filter(user=request.user).select_related("patient__facility").first()
-    if not account:
+    if not account or RoleAssignment.objects.filter(user=request.user).exists() or request.user.is_staff:
         raise PermissionDenied("This account cannot access patient services.")
     return account
 
@@ -125,6 +124,7 @@ def name_login(request):
         user = authenticate(request, username=account.user.get_username(), password=data["password"])
         if user and user.pk == account.user_id:
             login(request, user)
+            request.session.set_expiry(1800)
             return Response({"signed_in": True})
     else:
         get_user_model()().set_password(data["password"])
@@ -148,7 +148,10 @@ def registration(request):
 
     data = clean(PatientForm, request.data)
     # Never attach a self-service login to a pre-existing medical record.
-    if Patient.objects.filter(facility=facility, name__iexact=data["name"], birth_date=data["birth_date"]).exists():
+    possible = Q(name__iexact=data["name"], birth_date=data["birth_date"])
+    if data.get("phone"):
+        possible |= Q(phone=data["phone"])
+    if Patient.objects.filter(possible, facility=facility).exists():
         return conflict("Registration could not continue. Use your original login. If you need an account, contact reception.")
     email = serializers.EmailField(allow_blank=True, max_length=254).run_validation(request.data.get("email", ""))
     user = create_portal_user(request.data)
@@ -229,6 +232,13 @@ def home(request):
         Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
         department = get_object_or_404(Department, facility=facility, pk=data["department"])
         doctor = get_object_or_404(active_doctors(facility), user_id=data["doctor"])
+        from .availability import allowed
+        from .models import PortalAccess
+        if PortalAccess.objects.filter(account=account).exists():
+            return conflict("Use the existing patient calendar.")
+        if (hasattr(doctor, "clinichours") and doctor.clinichours.staff_only
+                or not allowed(facility, doctor.user_id, department.pk, data["scheduled_at"])):
+            return conflict("Slot unavailable.")
         slot = Visit.objects.filter(patient__facility=facility, doctor_id=doctor.user_id,
                                     scheduled_at=data["scheduled_at"]).exclude(
             status__in=[Visit.Status.CANCELLED, Visit.Status.NO_SHOW],
@@ -244,7 +254,6 @@ def home(request):
         event(request, facility, "portal.appointment_booked", visit)
         return Response({"id": visit.pk}, status=201)
 
-    reports = LabOrder.objects.filter(visit__patient=patient, released_at__isnull=False).order_by("-released_at")
     invoices = EncounterInvoice.objects.filter(visit__patient=patient, issued_at__isnull=False).prefetch_related(
         "invoicetransaction_set",
     )
@@ -267,30 +276,13 @@ def home(request):
         "appointments": list(Visit.objects.filter(patient=patient).order_by("-scheduled_at").values(
             "id", "scheduled_at", "status", "department__name", "patientfeedback__id",
         )[:100]),
-        "reports": [{"id": row.pk, "name": row.name, "result": row.result, "released_at": row.released_at,
-                     "has_report": bool(row.report_file), "visit_id": row.visit_id} for row in reports[:100]],
+        "reports": [],  # Released results require a separate phone challenge.
         "bills": [{**bill_data(row), "visit_id": row.visit_id}
                   for row in Bill.objects.filter(visit__patient=patient).select_related("visit__patient")],
         "invoices": [{"id": row.pk, "visit_id": row.visit_id, "items": row.items, "total": str(row.total),
                       "receipts": [{"id": receipt.pk, "amount": str(receipt.amount), "kind": receipt.kind}
                                    for receipt in row.invoicetransaction_set.all()]} for row in invoices],
     })
-
-
-@never_cache
-@api_view(["GET"])
-def report(request, report_id):
-    account = account_for(request)
-    row = get_object_or_404(LabOrder, pk=report_id, visit__patient=account.patient, released_at__isnull=False)
-    return open_report(row)
-
-
-@never_cache
-@api_view(["GET"])
-def summary(request, report_id):
-    account = account_for(request)
-    row = get_object_or_404(LabOrder, pk=report_id, visit__patient=account.patient, released_at__isnull=False)
-    return report_text(account.patient, row)
 
 
 @never_cache

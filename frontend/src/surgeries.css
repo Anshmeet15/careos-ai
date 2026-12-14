@@ -1,0 +1,80 @@
+.hs .surgery-page { padding-block: 24px 60px; }
+.surgery-page > section { margin-top: 46px; }
+.hs .surgery-hero {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  background: linear-gradient(120deg,#e1efff,#c7cdda 56%);
+  border-radius: 26px;
+  overflow: hidden;
+  margin-top: 18px;
+}
+.surgery-intro { position: relative; isolation: isolate; padding: clamp(26px,3vw,48px); }
+.surgery-intro b { display: flex; align-items: center; gap: 8px; color: #164499; }
+.surgery-page svg { width: 26px; height: 26px; }
+.hs .surgery-intro h1 {
+  color: #142951; font-weight: 600; letter-spacing: -.04em;
+  font-size: clamp(32px,3.6vw,54px); line-height: 1.09; margin: 16px 0; outline: none;
+}
+.hs .surgery-intro p { max-width: 66%; font-size: 17px; margin: 0 0 18px; color: #324865; }
+.hs .surgery-intro .care-photo {
+  position: absolute; z-index: -1; width: min(73%,430px); right: -8%; bottom: 0;
+  background-position-x: 85.68%; mask-image: linear-gradient(to top,black 85%,transparent),linear-gradient(to right, transparent,black 24%, black 80%, transparent);
+  mask-composite: intersect;
+}
+.hs .surgery-intro button { padding: 12px 16px; background: white; border-radius: 10px; }
+.surgery-form {
+  background: white; margin: clamp(18px,2.3vw,34px); padding: clamp(18px,2.1vw,32px);
+  border-radius: 18px; box-shadow: 0 10px 30px #20375d14;
+}
+.surgery-form form, .surgery-form label { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.surgery-form label { font-size: 14px; font-weight: 600; gap: 5px; }
+.surgery-form small { color: #546784; font-size: 13px; }
+.surgery-form [role=alert] { color: #982736; }
+.hs .surgery-form h2 { font-size: 24px; margin: 0 0 6px; }
+.surgery-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.surgery-page :is(input,select) {
+  background: white; border: 1px solid #bac9dc; border-radius: 9px;
+  color: #182d4a; font: 400 16px/1.4 var(--body-font); padding: 11px; width: 100%; min-width: 0;
+}
+.surgery-heading { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+.surgery-heading input { max-width: 370px; }
+.hs .surgery-heading h2 { margin: 0; }
+.surgery-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 20px; }
+.hs .surgery-filters button, .hs .surgery-more {
+  border: 1px solid #cfdbec; border-radius: 24px; background: white; padding: 10px 16px; font-size: 14px;
+}
+.hs .surgery-filters button[aria-pressed=true] { color: white; background: var(--blue); }
+.surgery-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,275px),1fr)); gap: 14px; }
+.hs .surgery-grid button {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  padding: 18px 14px; border: 1px solid #d7e0ed; border-radius: 16px; background: white; text-align: left;
+}
+.surgery-grid span:first-child {
+  display: grid; place-items: center; width: 50px; height: 50px; background: #e9eeff; border-radius: 15px;
+}
+.surgery-grid button:nth-child(3n+2) span:first-child { color: #146d64; background: #def5f3; }
+.surgery-grid button:nth-child(3n+3) span:first-child { color: #955323; background: #fff1e6; }
+.surgery-grid small { display: block; color: #546784; font-size: 13px; font-weight: 400; }
+.surgery-grid strong { color: #142951; font-weight: 600; }
+.hs .surgery-grid button:is(:hover,[aria-pressed=true]), .hs .surgery-filters button:hover { border-color: var(--blue); }
+.hs .surgery-more { display: block; margin: 20px auto 0; }
+.surgery-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; padding: 0; list-style-position: inside; }
+.surgery-steps li { border-radius: 18px; background: white; padding: 22px; }
+.surgery-steps li::marker { color: var(--blue); font-weight: 700; }
+.surgery-steps p { margin: 8px 0 0; }
+@media (max-width: 960px) {
+  .hs .surgery-hero { grid-template-columns: 1fr 1.2fr; }
+  .hs .surgery-intro p { max-width: 100%; }
+  .hs .surgery-intro .care-photo { width: 100%; right: 0; }
+}
+@media (max-width: 780px) {
+  .hs .surgery-hero, .surgery-steps { grid-template-columns: 1fr; }
+  .hs .surgery-intro { padding: 22px 18px 0; }
+  .hs .surgery-intro .care-photo { width: 55%; max-width: 260px; right: -6%; }
+  .hs .surgery-intro p { max-width: 64%; font-size: 15px; }
+  .hs .surgery-intro button { font-size: 14px; padding: 10px; }
+  .surgery-form { margin: 16px 10px 10px; }
+  .surgery-pair { grid-template-columns: 1fr; }
+  .surgery-filters { flex-wrap: nowrap; overflow-x: auto; padding: 4px; }
+  .surgery-filters button { white-space: nowrap; }
+}

@@ -1,4 +1,5 @@
 ﻿const paths = {
+  video: "M3 5h12v14H3zM15 10l7-4v12l-7-4",
   menu: "M4 5h16v14H4zM9 5v14",
   home: "M3 11l9-8 9 8M5 10v11h5v-6h4v6h5V10",
   person: "M16 7a4 4 0 1 0-8 0 4 4 0 0 0 8 0ZM3 21v-2a9 7 0 0 1 18 0v2Z",

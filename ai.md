@@ -49,22 +49,23 @@ Use these paths relative to [the local app](http://127.0.0.1:15175/).
 
 | Path | Expected behavior |
 | --- | --- |
-| `/` | Public hospital search, services, registration, patient and staff access |
-| `/?crm=1&launch=1` | Admin-only sign-in form, preserving CRM roles |
-| `/?patient=1` | Signed-out users see the shared login dialog with an inline Register option. Signed-in patients stay on the website at Patient Services |
-| `/#portal-services` | Nine service cards follow a dedicated #portal-doctors section below the hero. Doctor profiles require login. All ten tools open inline on the website. Only Admin CRM has a separate workspace. Legacy patient URLs are normalized by main.tsx |
-| `/#portal-service-appointments` | Website booking and appointment history after login |
-| `/#portal-register` | Registration view. Enter name, birth date, mobile number and optional email. Demo mode verifies an on-screen code. Standard registration uses an editable username suggestion and password |
-| `/#user-login` | User login on the website (legacy #portal-login still works) with local demo OTP when enabled. Password users can sign in by username or by name and birth date |
-| `/?patient=1#patient-login` | Legacy link to website login |
-| `/#portal-service-our-doctors` | Private directory for authenticated patients. Search active facility profiles by name or specialty and open appointment booking |
+| `/` | Public hospital services, Existing Patient, New Patient and Staff Login |
+| `/?patient=1&access=existing` | Verified existing patient sign-in and chart |
+| `/?patient=1&access=new` | Existing guest appointment intake |
+| `/?crm=1&launch=1` and `/#user-login` | Staff-only CRM login. Synthetic staff shortcut on this Mac only |
+| `/?patient=1`, `/#portal-register`, `/#patient-login` | Legacy links return to website services |
+| `/#portal-services` | Four photo cards below the hero |
+| `/#portal-service-our-doctors` | Public directory of active local synthetic doctors with portraits, profile details, specialty and experience filters and doctor selection |
+| `/#portal-service-appointments` | Guest appointment request routed to reception Enquiries. Only demo doctor profiles may be public. Reception confirms the actual visit |
+| `/#portal-service-surgeries` | Public surgery topics, specialty filters and guest callback form for reception |
+| `/#portal-service-video-consultation` | Specialty and doctor search, first available or preferred time request. Reception confirms availability. No live calls or payments |
+| `/#portal-service-lab-tests` | Separate lab page with guest checkout, prescription upload, session-scoped request history and cancellation |
+| `/#portal-service-my-reports` | Registered mobile OTP for released reports only. Same verification in Lab Tests |
 
-The [login dialog](frontend/src/accessDialog.tsx) renders one form at a time. Admin Portal has no user panel, tabs or demo OTP request. Website patient sign-in stays separate. The public Admin label maps to the existing staff workspace. Preserve actual roles and access checks, including the reception role for the appointment schedule. Keep allowlisted service destinations through login. Keep doctor details off public pages and registration responses. Other patient tools include appointments, completed visit history, feedback, released reports, queue position, medicines, bills, receipts, BMI calculator and hospital contacts.
+Current owner request supersedes older login and registration UI notes below. Legacy patient authentication APIs still exist for compatibility. The staff login requires workspace staff. Patient 360 now supports verified invitations for dual-role admin and reception staff. Website OTP downloads remain separate from the new authenticated chart.
 
-- Configure `PATIENT_PORTAL_FACILITY_ID` for the intended facility. It defaults to unset. Registration and name-based login require a configured facility. Never assume the local demo ID applies elsewhere.
-- API prefix is `/api/v1/`. Fetch CSRF from `auth/session/`. Standard patient login uses `auth/login/` with workspace `patient`. The portal uses `patient-portal/registration/`, `patient-portal/name-login/`, `patient-portal/doctors/` and `patient-portal/`.
-- Registration creates a user, a new patient, a portal account and audit events in a transaction. A matching name and birth date in that facility blocks duplicate registration. A newly suggested username may be unavailable and cannot recover a previous account.
-- Name-based login requires one matching portal account and valid credentials. Never grant access based on demographics alone. Existing medical records without portal credentials require staff provisioning with both admin and reception roles. No self-service password reset was added.
+- Configure PATIENT_PORTAL_FACILITY_ID and PUBLIC_DEPARTMENTS. Guest submissions never link to a chart by phone. Lab requests are linked to the submitting browser session and facility. Use synthetic data only.
+- hospital/report-otp/ checks a single facility patient by registered Indian mobile. Local demo codes appear only for enrolled synthetic accounts on loopback. Five minute challenge and download grant, five attempts, no patient login. Outside demo mode configure CAREOS_REPORT_SMS_SENDER with an approved dotted Python callable accepting E.164 number and code. SMS is unavailable by default. No live delivery was tested. Configure shared cache and verify delivery, phone ownership, access expiry, retention and abuse controls before deployment.
 
 ## Local demo login and CRM appointments
 
@@ -76,7 +77,7 @@ The [login dialog](frontend/src/accessDialog.tsx) renders one form at a time. Ad
 ## Shared visual theme · 12 December 2026
 
 - The reference is the owner's Polycore project (`plastic-bussiness`). Keep the CareOS identity, healthcare content and workflows. The public site uses a dark navy header, warm orange navigation accents, a centred yellow-highlighted heading, royal blue actions and pale blue sections. The hero uses local hospital photography with subtle motion and a reduced-motion fallback.
-- [Shared styles](frontend/src/theme.css) load after the base styles in [main.tsx](frontend/src/main.tsx). Poppins and Instrument Sans are bundled with license files in `frontend/src/fonts/`. Keep fonts and assets local. [Login styles](frontend/src/accessDialog.css) retain the combined user and admin dialog. The patient workspace and CRM share navigation, forms and dashboard styles. The CRM menu switches at 720px.
+- [Shared styles](frontend/src/theme.css) load after the base styles in [main.tsx](frontend/src/main.tsx). Poppins and Instrument Sans are bundled with license files in `frontend/src/fonts/`. Keep fonts and assets local. [Login styles](frontend/src/accessDialog.css) style the staff-only dialog. The patient workspace and CRM share navigation, forms and dashboard styles. The CRM menu switches at 720px.
 - Historical check `node .careos-local/theme.cjs` uses synthetic sessions and saves ignored screenshots under `.careos-local/screens/theme-*`. The two plastic repositories are references only.
 
 ## Public hospital website · 12 December 2026
@@ -137,4 +138,68 @@ For the standard environment use the [CI checks](.github/workflows/ci.yml) inclu
 
 - 14 December 2026. Our Doctors uses four linked photo cards from the supplied screenshot in frontend/src/care-cards.png. CSS embeds the PNG via esbuild for LAN use. Chrome verified photos and doctor login at 360 and 1440px. The pictures are illustrative. Confirm publication rights before public rollout.
 
-- 14 December 2026. Reference card titles restored in hospitalLanding.tsx with theme.css typography. Video offers clinic booking only, doctor search is facility scoped, Lab Tests opens reports, Surgeries directs to reception. Build and Chrome cards.cjs passed at 360 and 1440px.
+- 14 December 2026. Reference card titles restored in hospitalLanding.tsx with theme.css typography. Video offers clinic booking only, doctor search is facility scoped, Lab Tests originally opened reports, Surgeries directs to reception. Build and Chrome cards.cjs passed at 360 and 1440px.
+
+- 14 December 2026. hospitalLanding.tsx and theme.css now show only the four reference cards under Services. Removed the old nine-card grid. npm run build passed. Headless Chrome verified all four titles, no horizontal overflow and doctor login at 360 and 1440px. Video still offers clinic booking only.
+14 December 2026. Updated hospitalLanding.tsx to place the four cards immediately after the homepage banner. Chrome verified section order at both widths. npm run build and Chrome doctor login passed at 1440 and 360px. Desktop shows one row and mobile shows two. The desktop screenshot crop differs by one pixel in height.
+
+14 December 2026. Removed separate Admin links from website navigation and footer. Updated accessDialog.tsx, hospitalLanding.tsx and hospital.css. npm run build and node .careos-local/shared-login-check.cjs passed for synthetic reception CRM schedule and role visibility, mobile patient demo OTP and legacy admin form. Patient password routing was not exercised with a live account.
+
+14 December 2026. accessDialog.tsx displays staff demo credentials with autofill when demo_otp.py returns them. Only the ignored loopback launcher sets LOCAL_DEMO_STAFF_PASSWORD from its private seed file. Anyone using this local demo can access the synthetic staff account. Never enable this on shared systems. npm run build, shared-login-check.cjs (autofill, reception access, mobile patient OTP and legacy admin) and six clinic.test_demo_otp tests passed.
+
+## Lab requests · 14 December 2026
+
+- Phase 8 lab module. The Lab Tests card and service search open `/#portal-service-lab-tests` publicly. The synthetic demo facility with DEMO_OTP has 16 example tests and packages. Other facilities can accept callback requests and show released reports. Demo prices never create invoice lines.
+- Patient search, filters, cart, home collection or centre time requests (IST), callback with optional JPEG/PNG, request history, pending cancellation and reports are in frontend/src/labRequests.tsx and labRequests.css, mounted from hospitalLanding.tsx with the route registered in patientPortal.tsx. The new CRM Enquiries panel was removed at the owner’s request. Reception APIs remain role restricted with no scheduling UI. Status updates require a refresh. The cart is in memory.
+- backend/clinic/lab_requests.py, urls.py, models.py, workflow_models.py and migration 0027 implement the patient and reception endpoints. Uploaded prescriptions are validated and stored in PostgreSQL with the request. Only facility reception can download through this endpoint. No OCR or automatic clinical orders. Verify retention, capacity, facility catalogues, approved prices and collection coverage before rollout. No live slots, online payments, automatic calls, multi-centre locator or external integrations.
+- Local launcher applied 0027. npm run build passed. Django makemigrations --check --dry-run showed no changes. manage.py test clinic --noinput passed 58 tests including four new test_lab_requests.py cases. node .careos-local/labs-check.cjs verified public browsing, cart continuity through patient login, mobile home request, absence of the new CRM panel, patient cancellation, packages and reports navigation in Chrome against local synthetic data. git diff --check passed.
+
+14 December 2026. Website-only lab catalogue via GET hospital/lab-catalogue/ provides synthetic products only. Lab checkout uses the patient-only flow in accessDialog.tsx. No staff demo shortcut in this flow. Existing clinical CRM lab tools remain unchanged.
+
+14 December 2026. hospitalLanding.tsx now renders a dedicated Lab Tests page at /#portal-service-lab-tests instead of expanding the catalogue below the cards. labRequests.tsx, labRequests.css and patientPortal.tsx keep authenticated reports within the page. Homepage shows only the entry card. npm run build, git diff --check and node .careos-local/labs-check.cjs passed, including browser back, forward, reload, checkout, cancellation, reports and return to services.
+
+
+## Guest website update · 14 December 2026
+
+- Updated accessDialog.tsx, hospitalLanding.tsx, hospitalConfig.ts, main.tsx, labRequests.tsx, patientPortal.tsx, guestVisit.tsx, frontDesk.tsx, workflow.tsx and crmModules.ts. Legacy patient tools are no longer exposed through the homepage. Clinical CRM permissions remain unchanged.
+- Backend changes include public_hospital.py, lab_requests.py, workflow_models.py, migration 0028, patient_portal.py, report_access.py, urls.py, settings.py, .env.example and tests in test_demo_otp.py, test_lab_requests.py and test_enquiries.py.
+- Local launcher applied migration 0028. npm run build and git diff --check passed. Django makemigrations --check --dry-run found no changes. manage.py test clinic --noinput passed 63 tests. node .careos-local/guest-check.cjs verified Chrome guest lab request and cancellation, report OTP and close, no patient session, doctor request form, legacy links and staff CRM login. SMS delivery was mocked in tests. Earlier shared-login and labs-check scripts refer to the former patient UI.
+
+14 December 2026. Restored Our Doctors and Find Doctors Near You using the directory in patientPortal.tsx, routing in hospitalLanding.tsx and selected doctor in guestVisit.tsx. public_hospital.py and urls.py serve only active demo profiles and portraits at the configured synthetic facility. Non-demo publication requires approval. npm run build and git diff --check passed. Django test clinic --noinput passed 64 tests including the test_lab_requests.py visibility case. node .careos-local/directory.cjs passed at 360 and 1440px for 10 portraits, filters, profile expansion and booking preselection without login.
+
+
+## Video consultation requests · 14 December 2026
+
+- The first card now opens videoConsultation.tsx with local assets and videoConsultation.css through hospitalLanding.tsx, patientPortal.tsx and icons.tsx. This supersedes the old clinic-only link. No patient login. Public specialty choices use public departments and synthetic doctor profiles. No private profiles are published.
+- public_hospital.py routes video requests to facility reception Enquiries with an explicit video label and separate audit action. No live connection, automatic scheduling, provider availability or payment integration. Check service eligibility, clinical approvals, fees and provider setup before rollout.
+- npm run build, git diff --check and Django test clinic --noinput passed (65 tests including test_lab_requests.py). node .careos-local/video-check.cjs passed at 360, 768 and 1440px. Two synthetic reception enquiries were created for first available and scheduled requests. Desktop and mobile screenshots reviewed.
+
+## Surgery enquiries · 14 December 2026
+
+- Surgeries opens a separate website page via hospitalLanding.tsx and patientPortal.tsx. surgeries.tsx and surgeries.css use the supplied local surgeon image. 33 enquiry topics across ten categories do not imply available treatments. No fees, insurance guarantees or direct surgery bookings. Verify facility capabilities and artwork rights before rollout.
+- backend/clinic/surgery_enquiries.py, urls.py and the shared website_enquiry helper in public_hospital.py handle facility-scoped reception callbacks with CSRF, throttling, validation and audit. Tests in test_surgery_enquiries.py.
+- npm run build, git diff --check and manage.py test clinic --noinput passed (67 tests). node .careos-local/surgery-check.cjs verified the card, search, selection, return and layout at 360, 768, 1024 and 1440px. One synthetic mobile submission persisted and was verified against the reception assignment in Django shell. No external call was made.
+
+## Existing patient portal · 14 December 2026
+
+Working baseline f48d1c8 plus pre-existing local changes. See [portal handoff](docs/existing-patient-portal.md) for scope, exact files, synthetic setup, startup commands, migration safety and remaining decisions. This supersedes older website-only routing notes. Patient identity comes from the Django session and the verified portal account. No bulk activation or historical release.
+
+Applied local migrations 0029–0032. npm run build, Django check, migration drift check, git diff --check and 75 clinic tests passed including concurrent doctor and bed reservations. Chrome check-chart.cjs verified both sample activations, staff login, guest intake, all patient screens at 360 and 1280 px, empty and error states, Patient 360 appointment link and shared book/reschedule/cancel. Reissue an invite through reception to try a synthetic account. No credentials stored in this handoff. External history ingestion is PDF-only. Production policy, integration, capacity, privacy and deployment verification remain open.
+
+### Local patient demo shortcut · 14 December 2026
+
+- Patient Portal now appears in website navigation and footer, with a prominent Existing Patient link on the homepage. The local sign-in screen shows Fill demo login for a dedicated synthetic preview account. The original two test accounts still use reception invites.
+- Changed hospitalLanding.tsx, patientChart.tsx, patientChart.css, demo_otp.py and test_demo_otp.py. This Mac's ignored .careos-local/run.py loads the separate generated patient password from an ignored local file. The shortcut requires loopback, demo mode, the synthetic facility, an active matching patient account without staff roles and a valid matching password. No migration.
+- npm run build, git diff --check, Django test clinic.test_demo_otp --noinput (10 passed) and node .careos-local/preview-check.cjs (Chrome 360 and 1440 px website links, autofill and login) passed.
+
+14 December 2026 · Header update supersedes the previous shortcut placement. hospitalLanding.tsx now shows Patient Login beside Staff Login. Removed duplicate portal navigation and both patient hero links, retaining bookmarked routes. Adjusted hospital.css and removed unused patientChart.css rules. npm run build and git diff --check passed. Chrome preview-check.cjs verified both buttons, header fit, demo autofill and patient sign-in at 320, 360, 450, 768, 1391 and 1440 px.
+
+14 December 2026 · Patient Login and activation now share the staff AccessDialog with separate authentication roles, demo payloads and recovery guidance. Updated frontend/src/accessDialog.tsx, hospital.css, patientChart.tsx and patientChart.css to use navy, blue, white and shared typography. npm run build and git diff --check passed. Chrome theme-portal.cjs compared computed dialog styles at 360 and 1440 px and verified patient autofill, password visibility, login, all tabs, sign-out, activation layout and Escape. No schema or server changes.
+
+14 December 2026 · CareOS redesign in the existing React app. Added design.css, local Inter and Plus Jakarta Sans with licences, publicCare.tsx and guestVisit.tsx. Updated main.tsx, hospitalConfig.ts, hospitalLanding.tsx, patientPortal.tsx, patientChart.tsx and live.tsx for public navigation, profiles, appointment requests, patient workspace and staff tools. Extended clinic/public_hospital.py and test_lab_requests.py for public department and availability data. Guest preferences require reception confirmation. Show visit guidance while approved testimonials are absent.
+
+Verification passed with npm run build, Django check, makemigrations --check --dry-run, test clinic --noinput (76 tests), git diff --check, local readiness and served JS/CSS comparisons. Local Chrome design.cjs visited six public services, 14 patient sections and 27 demo staff modules. booking-check.cjs submitted synthetic request #4, then rechecked review and layout at widths from 320 to 1440 after contrast and header fixes. Other staff roles and production deployment remain unverified.
+
+14 December 2026 · Homepage video hero in frontend/src/hospitalLanding.tsx and design.css. Local hospital-walk.mp4 from https://www.pexels.com/video/medical-worker-walking-in-the-hallway-8381605/ is illustrative stock footage. Added MP4 handling in frontend/package.json, src/images.d.ts and the ignored local Django preview runner. npm run build and git diff --check passed. Chrome film.cjs verified muted loop playback, pause, resume, reduced motion and no horizontal overflow at 320, 390, 920 and 1440 px. Local preview only.
+
+14 December 2026 · Restored original navy, royal blue and orange colours across the website and both portals using theme.css variables in frontend/src/design.css and original brand values in frontend/src/hospitalConfig.ts. Kept layout, typography and film unchanged. npm run build and git diff --check passed. Chrome design.cjs visited six services, 14 patient sections and 27 staff modules. film.cjs verified playback controls, reduced motion and homepage width at 320, 390, 920 and 1440 px.

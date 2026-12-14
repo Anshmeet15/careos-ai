@@ -112,6 +112,7 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+  const [toolQuery,filterTools]=useState("");
   const [selected, setSelected] = useState<number | undefined>(() => locationSelection().facility);
   const [navigation, navigate] = useState<{ page: ClinicPage; intent?: string }>(() => locationSelection());
   const [revision, refresh] = useState(0);
@@ -183,9 +184,10 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
           <Icon name="menu" /><span className="mobile-tools-label">{collapsed ? "Show tools" : "Hide tools"}</span>
         </button>
       </div>
+      {!collapsed&&<label className="tool-search"><Icon name="search"/><input type="search" placeholder="Find a tool" aria-label="Find a tool" value={toolQuery} onChange={e=>filterTools(e.target.value)}/></label>}
       <nav id="module-navigation" aria-label="Hospital modules">
         {groups.map((group) => {
-          const visible = group.links.filter(([, , , allowed]) => allowed);
+          const visible = group.links.filter(([, label, , allowed]) => allowed && (collapsed||label.toLowerCase().includes(toolQuery.trim().toLowerCase())));
           return visible.length > 0 && <div className="nav-group" key={group.label}>
             <p className="nav-heading">{group.label}</p>
             {visible.map(([id, label, icon]) => <button key={id} type="button" className={page === id ? "nav-item current" : "nav-item"}
@@ -241,14 +243,6 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
             {workspace.value && <ul>{workspace.value.roles.map((role) => <li key={role}>{roleNames[role] ?? role}</li>)}</ul>}
           </section>
         </div>}
-        {page === "dashboard" && operations.length > 0 && <section className="panel operations-grid-panel" aria-label="Hospital operations tools">
-          <h2>Hospital operations tools</h2>
-          <div className="workflow-rule-grid">
-            {operations.map(([id, label, icon]) => <button className="action" key={id} onClick={() => open(id)}>
-              <Icon name={icon} />{label}
-            </button>)}
-          </div>
-        </section>}
         {scope && workspace.value && page === "laboratory" && <Laboratory key={scope} scope={scope} username={username} roles={roles} />}
         {scope && workspace.value && page === "pharmacy" && <Pharmacy key={scope + (navigation.intent ?? "")} scope={scope} visitId={navigation.intent} />}
         {scope && workspace.value && page === "inventory" && <Inventory key={scope} scope={scope} departments={workspace.value.departments} openPurchasing={() => open("purchasing")} />}
@@ -258,6 +252,14 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
         {scope && workspace.value && !["audit", "laboratory", "pharmacy", "inventory", "inpatient", "insurance", "reports"].includes(page) && <ClinicFlow key={scope + page + (navigation.intent ?? "")}
           scope={scope} page={page} intent={navigation.intent} roles={roles} departments={workspace.value.departments}
           open={open} revision={revision} refresh={() => refresh((value) => value + 1)} leave={leave} setDirty={setDirty} />}
+        {page === "dashboard" && operations.length > 0 && <section className="panel operations-grid-panel" aria-label="Hospital operations tools">
+          <h2>Hospital operations tools</h2>
+          <div className="workflow-rule-grid">
+            {operations.map(([id, label, icon]) => <button className="action" key={id} onClick={() => open(id)}>
+              <Icon name={icon} />{label}
+            </button>)}
+          </div>
+        </section>}
         {scope && isAdmin && page === "dashboard" && <DashboardKpis key={scope} scope={scope} revision={revision} />}
         {isAdmin && page === "audit" && <section id="audit" className="panel queue live-panel">
           <h2>Recent Audit Activity</h2>

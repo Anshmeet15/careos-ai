@@ -221,11 +221,28 @@ class EnquiryWorkflowTests(TestCase):
         other.force_login(other_user)
         self.assertEqual(portal.get("/api/v1/patient-portal/").json()["reports"], [])
         self.call(Role.REVIEWER, path + "release/", {})
-        self.assertEqual(portal.get("/api/v1/patient-portal/").json()["reports"][0]["id"], order["id"])
+        self.assertEqual(portal.get("/api/v1/patient-portal/").json()["reports"], [])
         self.assertEqual(other.get("/api/v1/patient-portal/").json()["reports"], [])
         self.assertEqual(other.get(f"/api/v1/patient-portal/reports/{order['id']}/").status_code, 404)
         summary_url = f"/api/v1/patient-portal/reports/{order['id']}/summary/"
-        download = portal.get(summary_url)
+        self.assertEqual(portal.get(summary_url).status_code, 404)
+        from unittest.mock import patch
+        phone = "9000000013"
+        Patient.objects.filter(pk=patient["id"]).update(phone=phone)
+        self.enterContext(self.settings(PATIENT_PORTAL_FACILITY_ID=self.facility.pk,
+                                        REPORT_SMS_SENDER="tests.send", DEMO_OTP=False))
+        guest = APIClient()
+        otp_url = "/api/v1/hospital/report-otp/"
+        with patch("clinic.report_access.import_string") as provider:
+            result = guest.post(otp_url, {"phone": phone}, format="json")
+            self.assertNotIn("demo_code", result.json())
+            code = provider.return_value.call_args.args[1]
+        verified = guest.post(otp_url, {"phone": phone, "code": code}, format="json")
+        self.assertEqual(verified.json()["reports"][0]["id"], order["id"])
+        self.assertIsNone(guest.get("/api/v1/auth/session/").json()["username"])
+        download = guest.get(summary_url)
+        guest.post(otp_url, {"close": True}, format="json")
+        self.assertEqual(guest.get(summary_url).status_code, 404)
         self.assertEqual(download.status_code, 200)
         self.assertIn("attachment", download["Content-Disposition"])
         self.assertIn("Synthetic result", download.content.decode())

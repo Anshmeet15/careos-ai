@@ -99,7 +99,6 @@
   gap: clamp(14px, 1.6vw, 28px);
 }
 .hs header nav a,
-.hs header .hs-staff,
 .hs header .hs-menu {
   color: #eef1f6;
   font-weight: 500;
@@ -111,8 +110,7 @@
   text-decoration-color: var(--aqua);
   text-decoration-thickness: 2px;
 }
-.hs header nav a:hover,
-.hs header .hs-staff:hover {
+.hs header nav a:hover {
   color: #ffb185;
 }
 .hs .hs-brand {
@@ -171,7 +169,15 @@
   gap: 5px;
 }
 .hs-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   position: relative;
+}
+.hs .hs-account .hs-patient-login {
+  background: var(--primary);
+  color: white;
 }
 .hs .hs-small,
 .hs-bottom {
@@ -536,9 +542,8 @@
   background: white;
   z-index: 30;
 }
-@media (max-width: 1250px) {
-  .hs header nav,
-  .hs-staff {
+@media (max-width: 1390px) {
+  .hs header nav {
     display: none;
   }
   .hs .hs-small {
@@ -779,4 +784,10 @@
     border: 0;
     padding: 0;
   }
+}
+
+@media (max-width: 440px) {
+  .hs .hs-bar { flex-wrap: wrap; padding-block: 8px; }
+  .hs .hs-account { order: 3; width: 100%; }
+  .hs .hs-account .hs-btn { flex: 1; }
 }

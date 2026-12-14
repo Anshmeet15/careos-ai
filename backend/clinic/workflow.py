@@ -217,6 +217,9 @@ def appointments(request, organization_id, facility_id):
         unit = get_object_or_404(Department, pk=data["department"], facility=facility)
         clinician = get_object_or_404(RoleAssignment, user_id=data["doctor"], user__is_active=True,
                                       facility=facility, role=Role.DOCTOR).user
+        from .availability import allowed
+        if not data["walk_in"] and not allowed(facility, clinician.pk, unit.pk, data["scheduled_at"]):
+            return conflict("Outside available OPD slots. Check the doctor schedule.")
         slot = visits_at(facility).filter(scheduled_at=data["scheduled_at"], doctor=clinician).exclude(
             status__in=[S.CANCELLED, S.NO_SHOW],
         )
@@ -248,7 +251,9 @@ def appointments(request, organization_id, facility_id):
         if Role.BILLING in roles:
             allowed |= Q(note__signed_at__isnull=False)
     visits = visits_at(facility).filter(allowed)
-    if "from" in request.query_params:
+    if "visit" in request.query_params:
+        visits = visits.filter(pk=serializers.IntegerField(min_value=1).run_validation(request.query_params["visit"]))
+    elif "from" in request.query_params:
         days = serializers.ChoiceField(choices=["1", "7"]).run_validation(request.query_params.get("days", "7"))
         first_day = serializers.DateField(input_formats=["%Y-%m-%d"]).run_validation(request.query_params["from"])
         if first_day.year > 9998:
@@ -304,6 +309,9 @@ def change_visit(request, organization_id, facility_id, visit_id):
                 return conflict("Mark a no-show after the scheduled time.")
             visit.status = S.NO_SHOW
         elif "scheduled_at" in data:
+            from .availability import allowed
+            if not allowed(facility, visit.doctor_id, visit.department_id, data["scheduled_at"], visit.pk):
+                return conflict("Outside available OPD slots. Check the doctor schedule.")
             if visits_at(facility).filter(doctor=visit.doctor, scheduled_at=data["scheduled_at"]).exclude(
                 Q(pk=visit.pk) | Q(status__in=[S.CANCELLED, S.NO_SHOW]),
             ).exists():

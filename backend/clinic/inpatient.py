@@ -18,6 +18,7 @@ ELIGIBLE = {Visit.Status.WAITING, Visit.Status.CONSULTATION, Visit.Status.COMPLE
 
 
 class BedForm(serializers.Serializer):
+    room = serializers.CharField(max_length=60, allow_blank=True, default="")
     ward = serializers.CharField(max_length=100)
     label = serializers.CharField(max_length=60)
 
@@ -68,14 +69,18 @@ def present(row):
 def beds(request, organization_id, facility_id):
     facility = scope(request, organization_id, facility_id)
     if request.method == "POST":
-        bed, created = Bed.objects.get_or_create(facility=facility, **clean(BedForm, request.data))
+        data = clean(BedForm, request.data)
+        room = data.pop("room")
+        bed, created = Bed.objects.get_or_create(facility=facility, **data, defaults={"room": room})
+        if room and room != bed.room:
+            return conflict("This bed already exists. Verify the room before assigning.")
         if created:
             audit(request, facility, "ipd.bed_added", bed)
         return Response({"id": bed.pk, "ward": bed.ward, "label": bed.label}, status=201 if created else 200)
     occupied = Admission.objects.filter(bed_id=OuterRef("pk"), discharged_at__isnull=True)
     turnover = BedTurnover.objects.filter(bed_id=OuterRef("pk")).exclude(status=BedTurnover.Status.READY)
     rows = Bed.objects.filter(facility=facility).annotate(occupied=Exists(occupied), needs_cleaning=Exists(turnover))
-    return Response(list(rows.order_by("ward", "label", "pk").values("id", "ward", "label", "occupied", "needs_cleaning")))
+    return Response(list(rows.order_by("ward", "label", "pk").values("id", "ward", "room", "label", "occupied", "needs_cleaning")))
 
 
 @never_cache

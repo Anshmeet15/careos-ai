@@ -16,7 +16,7 @@ import { HospitalProfileEditor } from "./hospitalProfile";
 import { FollowUps } from "./followups";
 import { Documents } from "./documents";
 
-export type ClinicPage = "purchasing" | "international" | "equipment" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "patient-portal" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review";
+export type ClinicPage = "purchasing" | "international" | "equipment" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review";
 export type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string; walk_in: boolean; checked_in_at: string | null };
 export type Patient = { id: number; name: string; birth_date: string; phone?: string };
 type Department = { id: number; name: string };
@@ -173,7 +173,7 @@ function Setup(props: Props) {
         <Choices name="role" label="Role" options={roles.map(([id, text]) => [id, text])} />
       </Form>
     </section>
-    </div><WorkflowSettings {...props} /></>;
+    </div><Hours {...props}/><WorkflowSettings {...props} /></>;
 }
 
 export function PatientSearch({ scope, chosen }: { scope: string; chosen?: (patient: Patient) => void }) {
@@ -223,6 +223,7 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
       document.removeEventListener("visibilitychange", check);
     };
   }, [intent]);
+  const focused = /^appointment-(\d+)$/.exec(intent ?? "")?.[1];
   const [date, setDate] = useState(clinicDate);
   const [days, setDays] = useState(7);
   const [doctorFilter, setDoctorFilter] = useState("");
@@ -230,7 +231,7 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
   const booking = useRef<HTMLHeadingElement>(null);
   const doctors = useResource<Doctor[]>(scope + "doctors/", revision);
   const visits = useResource<Visit[]>(intent === "today" ? null : scope + "appointments/" +
-    (days ? `?from=${encodeURIComponent(date)}&days=${days}` : ""), revision + scheduleRevision);
+    (focused ? "?visit="+focused : days ? `?from=${encodeURIComponent(date)}&days=${days}` : ""), revision + scheduleRevision);
   const doctorId = /^doctor-(\d+)$/.exec(intent ?? "")?.[1];
   const patientIntent = /^patient-(\d+)(?:-enquiry-(\d+))?$/.exec(intent ?? "");
   const patientId = patientIntent?.[1];
@@ -253,7 +254,10 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
     manageHeading.current?.focus();
   }, [selectedVisit?.id]);
   const canBook = roles.includes("reception");
-  const schedule = <section className="panel appointment-schedule">
+  const schedule = focused ? <section className="panel">
+    <button className="action" onClick={()=>open("appointments")}>All appointments</button>
+    <Data state={visits}>{rows=><VisitTable rows={rows} select={canBook ? manage : undefined}/>}</Data>
+  </section> : <section className="panel appointment-schedule">
     <div className="section-header"><div><h2>Appointment schedule</h2><small>Refreshes every 15 seconds</small></div>
       <div className="row-actions" role="group" aria-label="Schedule view">
         {[[1, "Day"], [7, "Week"], [0, "Recent visits"]].map(([value, label]) =>
@@ -302,6 +306,7 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
     }}</Data>
   </section>;
   return <>
+    {canBook && <Hours scope={scope} departments={departments} roles={roles}/>}
     {!intent && schedule}
     <div className="clinic-columns">
       <section className="panel"><h2>Find patient for booking</h2><PatientSearch scope={scope} chosen={choose} /></section>
@@ -446,9 +451,13 @@ function Billing({ scope, visit }: { scope: string; visit: Visit }) {
 }
 
 function VisitDesk({ scope, revision, page, intent, leave, setDirty, refresh }: Props) {
-  const visits = useResource<Visit[]>(scope + "appointments/", revision);
+  const [lookup,findVisit] = useState(/^visit-(\d+)$/.exec(intent ?? "")?.[1] ?? "");
+  const visits = useResource<Visit[]>(scope + "appointments/" + (lookup ? "?visit="+lookup : ""), revision);
   const [visitId, setVisit] = useState(/^visit-(\d+)$/.exec(intent ?? "")?.[1] ?? "");
   return <section className="panel">
+    <Form label="Find historical visit" submit={async data=>{if(leave()){const id=String(data.get("id"));findVisit(id);setVisit(id)}return ""}}>
+      <label>Visit number (leave blank for recent visits)<input type="number" min="1" name="id"/></label>
+    </Form>
     {page === "billing" && <button className="action" type="button" onClick={refresh}>Refresh visits</button>}
     <Data state={visits}>{(rows) => {
     const visit = rows.find((entry) => String(entry.id) === visitId);
@@ -464,7 +473,7 @@ function VisitDesk({ scope, revision, page, intent, leave, setDirty, refresh }: 
       {visit && page !== "billing" &&
         <Encounter key={`note-${visit.id}`} scope={scope} page={page} visit={visit} refresh={refresh} setDirty={setDirty} />}
       {visit && page === "doctor" && ["consultation", "complete"].includes(visit.status) &&
-        <Prescribe key={`rx-${visit.id}`} scope={scope} visit={visit.id} refresh={refresh} />}
+        <><Publisher key={visit.id} path={scope+"appointments/"+visit.id+"/publish/"}/><Prescribe key={`rx-${visit.id}`} scope={scope} visit={visit.id} refresh={refresh} /></>}
     </>;
   }}</Data></section>;
 }
@@ -484,8 +493,7 @@ export function ClinicFlow(props: Props) {
     case "dashboard": return <Shift {...props} />;
     case "queue": return <Queue {...props} />;
     case "setup": return <Setup {...props} />;
-    case "patient-portal":
-    case "patients": return <Patients {...props} />;
+    case "patients": return <>{props.roles.includes("admin") && !props.intent && <ArchiveQueue scope={props.scope}/>}<Patients {...props} /></>;
     case "followups": return <FollowUps {...props} />;
     case "enquiries": return <><Enquiries {...props} /><WorkflowTasks {...props} /></>;
     case "communications": return <Communications {...props} />;
@@ -501,3 +509,5 @@ export function ClinicFlow(props: Props) {
     default: return null;
   }
 }
+
+import { ArchiveQueue, Publisher, Hours } from "./chartStaff";
