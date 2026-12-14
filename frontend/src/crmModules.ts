@@ -1,5 +1,23 @@
 import type { IconName } from "./icons";
 import type { ClinicPage } from "./workflow";
+import dashboard from "./module-icons/dashboard.png";
+import patients from "./module-icons/patients.png";
+import appointments from "./module-icons/appointments.png";
+import queue from "./module-icons/queue.png";
+import enquiries from "./module-icons/enquiries.png";
+import followups from "./module-icons/followups.png";
+import billing from "./module-icons/billing.png";
+import insurance from "./module-icons/insurance.png";
+import doctor from "./module-icons/doctor.png";
+import pharmacy from "./module-icons/pharmacy.png";
+import inventory from "./module-icons/inventory.png";
+import inpatient from "./module-icons/inpatient.png";
+import documents from "./module-icons/documents.png";
+
+export const crmModuleImages: Partial<Record<ClinicPage, string>> = {
+  dashboard, patients, appointments, queue, enquiries, followups, billing, insurance,
+  "our-doctors": doctor, doctor, pharmacy, inventory, inpatient, documents,
+};
 
 type Module = {
   page: ClinicPage;

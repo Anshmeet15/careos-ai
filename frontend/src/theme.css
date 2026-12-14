@@ -265,6 +265,13 @@ textarea {
   background: #ffffff1f;
   color: white;
 }
+.live-shell .nav-module-icon {
+  filter: brightness(0) saturate(100%) invert(79%) sepia(38%) saturate(780%) hue-rotate(181deg) brightness(106%);
+}
+.live-shell .nav-item.current .nav-module-icon,
+.live-shell .nav-item:hover .nav-module-icon {
+  filter: brightness(0) invert(1);
+}
 .live-shell .nav-item.current,
 .live-shell .nav-item.current:hover {
   background: #ffffff14;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { canOpenModule, crmGroups } from "./crmModules";
+import { canOpenModule, crmGroups, crmModuleImages } from "./crmModules";
 import { Icon } from "./icons";
 import { ClinicFlow, type ClinicPage } from "./workflow";
 import { Laboratory } from "./laboratory";
@@ -190,9 +190,14 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
           const visible = group.links.filter(([, label, , allowed]) => allowed && (collapsed||label.toLowerCase().includes(toolQuery.trim().toLowerCase())));
           return visible.length > 0 && <div className="nav-group" key={group.label}>
             <p className="nav-heading">{group.label}</p>
-            {visible.map(([id, label, icon]) => <button key={id} type="button" className={page === id ? "nav-item current" : "nav-item"}
-              aria-current={page === id ? "page" : undefined} title={label} aria-label={label} onClick={() => open(id)}>
-              <Icon name={icon} /><span>{label}</span></button>)}
+            {visible.map(([id, label, icon]) => {
+              const image = crmModuleImages[id];
+              return <button key={id} type="button" className={page === id ? "nav-item current" : "nav-item"}
+                aria-current={page === id ? "page" : undefined} title={label} aria-label={label} onClick={() => open(id)}>
+                {image ? <img className="nav-module-icon" src={image} alt="" width={24} height={24} /> : <Icon name={icon} />}
+                <span>{label}</span>
+              </button>;
+            })}
           </div>;
         })}
       </nav>
