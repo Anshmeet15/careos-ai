@@ -1,15 +1,22 @@
 from django.urls import path
 
+from . import demo_otp, public_hospital
 from . import automation, clinical_operations, communications, doctor_directory, documents, engagement, enquiries, finance, followups, front_desk, hospital_profile, inpatient, insurance, integrations, inventory, kiosk, laboratory, patient_portal, pharmacy, reports, shift_operations, support_operations, views, workflow
 
 scope = "organizations/<int:organization_id>/facilities/<int:facility_id>/"
 
 urlpatterns = [
+    path("hospital/", public_hospital.hospital),
+    path("patient-portal/doctors/<int:doctor_id>/photo/", patient_portal.doctor_photo),
     path("health/", views.health),
     path("ready/", views.readiness),
     path("auth/session/", views.session),
+    path("auth/demo-otp/", demo_otp.challenge),
     path("auth/login/", views.sign_in),
     path("auth/logout/", views.sign_out),
+    path("patient-portal/name-login/", patient_portal.name_login),
+    path("patient-portal/registration/", patient_portal.registration),
+    path("patient-portal/doctors/", patient_portal.doctors),
     path("patient-portal/", patient_portal.home),
     path("patient-portal/visits/<int:visit_id>/feedback/", patient_portal.feedback),
     path("patient-portal/reports/<int:report_id>/", patient_portal.report),

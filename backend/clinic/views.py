@@ -58,7 +58,7 @@ def sign_in(request):
     if workspace == "staff" and is_patient_account(user):
         return JsonResponse({"detail": "Use a staff account to access CRM tools."}, status=403)
     if workspace == "patient" and not is_patient_account(user):
-        return JsonResponse({"detail": "Use a patient account to access the Patient Portal."}, status=403)
+        return JsonResponse({"detail": "Please sign in with a patient account."}, status=403)
     login(request, user)
     return JsonResponse(session_data(request))
 

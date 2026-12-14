@@ -2,13 +2,13 @@ import { SurveyFields } from "./engagement";
 import { Bmi, HospitalContacts, Medicines, QueueStatus, type ToolsData } from "./patientTools";
 import { Icon } from "./icons";
 import { useEffect, useState } from "react";
-import { auth, post, useResource, type Session } from "./live";
+import { post, useResource } from "./live";
 import { AppointmentDateFields, Data, Form, scheduledAt, status } from "./workflow";
 
 type Option = { id: number; name: string };
 type Charges = { description: string; amount: string }[];
 type PortalData = ToolsData & {
-  patient: string; facility: string; departments: Option[]; doctors: Option[];
+  booking_department: number | null; patient: string; facility: string; departments: Option[]; doctors: Option[];
   appointments: { id: number; scheduled_at: string; status: string; department__name: string; patientfeedback__id: number | null }[];
   reports: { id: number; name: string; result: string; released_at: string; has_report: boolean; visit_id: number }[];
   bills: { number: string; receipt: string; items: Charges; total: string; visit_id: number }[];
@@ -16,6 +16,7 @@ type PortalData = ToolsData & {
 };
 
 const tools = [
+  { id: "our-doctors", label: "Our Doctors", description: "Find a doctor by name or specialty.", icon: "doctor" },
   { id: "appointments", label: "Appointments", description: "Book a visit or review your appointments.", icon: "calendar" },
   { id: "visit-history", label: "Visit history", description: "See completed visits and their records.", icon: "file" },
   { id: "my-reports", label: "Released reports", description: "View and download reports released by your care team.", icon: "file" },
@@ -23,11 +24,17 @@ const tools = [
   { id: "my-medicines", label: "My medicines", description: "Check prescriptions from signed visits.", icon: "pill" },
   { id: "bills", label: "Bills and receipts", description: "Review charges and recorded payments.", icon: "billing" },
   { id: "bmi", label: "BMI calculator", description: "Calculate BMI privately on this device.", icon: "bars" },
+  { id: "feedback", label: "Patient Feedback", description: "Review a completed visit.", icon: "sparkle" },
   { id: "contacts", label: "Hospital contacts", description: "Find reception details and OPD hours.", icon: "person" },
 ] as const;
 
-function portalTool() {
-  return tools.find((tool) => "#" + tool.id === window.location.hash);
+export function serviceHash(id: string) {
+  return "#portal-service-" + id;
+}
+
+export function serviceFor(hash: string) {
+  const target = hash === serviceHash("find-care") ? serviceHash("our-doctors") : hash;
+  return tools.find(tool => serviceHash(tool.id) === target);
 }
 
 const visitDate = new Intl.DateTimeFormat("en-IN", {
@@ -57,55 +64,55 @@ function VisitHistory({ data }: { data: PortalData }) {
           </dd>
         </dl>
         <div className="row-actions">
-          {!!reports.length && <a href="#my-reports">View reports</a>}
-          {!!medicines.length && <a href="#my-medicines">View medicines</a>}
-          {!!(bills.length || invoices.length) && <a href="#bills">View bills and receipts</a>}
+          {!!reports.length && <a href={serviceHash("my-reports")}>View reports</a>}
+          {!!medicines.length && <a href={serviceHash("my-medicines")}>View medicines</a>}
+          {!!(bills.length || invoices.length) && <a href={serviceHash("bills")}>View bills and receipts</a>}
         </div>
       </li>;
     })}</ul> : <p>No completed visits yet.</p>}
   </section>;
 }
 
-function PortalBody({ data, refresh }: { data: PortalData; refresh: () => void }) {
-  const [selected, select] = useState(portalTool);
+export function PatientService({ hash }: { hash: string }) {
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision(value => value + 1);
+  const portal = useResource<PortalData>("patient-portal/", revision);
+  const selected = serviceFor(hash);
+  if (!selected) return null;
+  return <section className="hs-wrap patient-portal website-service" aria-labelledby="service-title">
+    <div className="service-title">
+      <span className="portal-tool-icon"><Icon name={selected.icon} /></span>
+      <div><h2 id="service-title" tabIndex={-1}>{selected.label}</h2><p>{selected.description}</p></div>
+      <a href="#portal-services">All services ↓</a>
+    </div>
+    <Data state={portal}>{data =>
+      <ServiceContent selected={selected} hash={hash} data={data} refresh={refresh} />}
+    </Data>
+  </section>;
+}
+
+function ServiceContent({ selected, hash, data, refresh }: {
+  selected: typeof tools[number]; hash: string; data: PortalData; refresh: () => void;
+}) {
+  const [doctor, setDoctor] = useState<number>();
+  const [department, setDepartment] = useState<Option>();
+  const requested = hash === serviceHash("find-care")
+    ? data.departments.find(d => d.id === data.booking_department) : undefined;
   useEffect(() => {
-    const update = () => {
-      select(portalTool());
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
-  }, []);
-
-  const counts = {
-    appointments: data.appointments.length, "my-reports": data.reports.length, "my-queue": data.queue.length,
-    "visit-history": data.appointments.filter((visit) => visit.status === "complete").length,
-    "my-medicines": data.medicines.length, bills: data.bills.length + data.invoices.length,
-  };
-  if (!selected) return <>
-    <section className="portal-hero">
-      <div><p>{data.facility}</p><h1>Welcome, {data.patient}</h1>
-        <p>Manage your appointments, reports, and receipts in one place.</p>
-        <a className="action primary" href="#appointments"><Icon name="calendar" /> Book an appointment</a>
-        {" "}<a className="action" href="#visit-history">View visit history</a>
-      </div>
-    </section>
-    <section className="portal-directory" aria-labelledby="portal-tools-title">
-      <h2 id="portal-tools-title">Your care tools</h2>
-      <div className="portal-card-grid">{tools.map(({ id, label, icon, description }) =>
-        <a className="portal-tool-card" href={`#${id}`} key={id}>
-          <span className="portal-tool-icon"><Icon name={icon} /></span>
-          <strong>{label}</strong>
-          <span>{description}</span>
-          {id in counts && <small>{counts[id as keyof typeof counts]} records</small>}
-        </a>
-      )}</div>
-    </section>
-  </>;
-
+    if (selected.id !== "appointments") {
+      setDoctor(undefined);
+      setDepartment(undefined);
+    }
+  }, [selected.id]);
   let content;
   switch (selected.id) {
-    case "appointments": content = <Appointments data={data} refresh={refresh} />; break;
+    case "our-doctors": content = <OurDoctors department={requested} choose={id => {
+      setDepartment(requested);
+      setDoctor(id);
+      window.location.hash = serviceHash("appointments");
+    }} />; break;
+    case "feedback": content = <Feedback data={data} refresh={refresh} />; break;
+    case "appointments": content = <Appointments data={data} refresh={refresh} doctor={doctor} department={department?.id} />; break;
     case "visit-history": content = <VisitHistory data={data} />; break;
     case "my-reports": content = <Reports data={data} />; break;
     case "my-queue": content = <QueueStatus queue={data.queue} refresh={refresh} />; break;
@@ -114,35 +121,73 @@ function PortalBody({ data, refresh }: { data: PortalData; refresh: () => void }
     case "bmi": content = <Bmi />; break;
     case "contacts": content = <HospitalContacts contacts={data.contacts} />; break;
   }
-  return <>
-    <nav className="portal-nav" aria-label="Patient tools">
-      <a href="#portal-overview">Overview</a>
-      {tools.map(({ id, label }) => <a key={id} href={`#${id}`}
-        aria-current={selected.id === id ? "page" : undefined}>{label}</a>)}
-    </nav>
-    <header className="portal-section-heading"><span className="portal-tool-icon"><Icon name={selected.icon} /></span>
-      <div><h1>{selected.label}</h1><p>{selected.description}</p></div>
-    </header>
-    {content}
-  </>;
+  return content;
 }
 
-function Appointments({ data, refresh }: { data: PortalData; refresh: () => void }) {
+function Feedback({ data, refresh }: { data: PortalData; refresh: () => void }) {
+  const visits = data.appointments.filter(v => v.status === "complete" && !v.patientfeedback__id);
+  return <section className="panel">{visits.length ? visits.map(v => <details key={v.id}>
+    <summary>{v.department__name} · {visitDate.format(new Date(v.scheduled_at))} IST</summary>
+    <Form label="Send feedback" submit={async fields => {
+      await post(`patient-portal/visits/${v.id}/feedback/`, Object.fromEntries(fields));
+      refresh(); return "Feedback received.";
+    }}><SurveyFields /></Form>
+  </details>) : <p>No completed visits awaiting feedback.</p>}</section>;
+}
+
+function Appointments({ data, refresh, doctor, department }: {
+  data: PortalData; refresh: () => void; doctor?: number; department?: number;
+}) {
+  const [review, setReview] = useState<{ doctor: string; department: string; scheduled_at: string }>();
+  const [confirmed, setConfirmed] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function confirm() {
+    if (!review || busy) return;
+    setBusy(true);
+    try {
+      await post("patient-portal/", review);
+      setConfirmed("Appointment booked for " + visitDate.format(new Date(review.scheduled_at)) + " IST.");
+      setReview(undefined);
+      refresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Booking failed."); }
+    finally { setBusy(false); }
+  }
   return (
     <div className="portal-appointments clinic-columns">
       <section className="panel"><h2>Book an appointment</h2>
-        <Form label="Book appointment" disabled={!data.doctors.length || !data.departments.length} submit={async (fields) => {
-          await post("patient-portal/", { department: fields.get("department"), doctor: fields.get("doctor"),
-            scheduled_at: scheduledAt(fields) });
-          refresh(); return "Appointment booked.";
-        }}>
-          {[["Department", "department", data.departments], ["Doctor", "doctor", data.doctors]].map(([label, name, rows]) =>
-            <label key={String(name)}>{String(label)}<select name={String(name)} required>
-              <option value="">Select {String(label).toLowerCase()}</option>
-              {(rows as Option[]).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-            </select></label>)}
-          <AppointmentDateFields />
-        </Form>
+        {confirmed && <p role="status">{confirmed}</p>}
+        <div hidden={!!review}>
+          <Form label="Review appointment" disabled={!data.doctors.length || !data.departments.length} submit={async fields => {
+            const scheduled_at = scheduledAt(fields);
+            if (Date.parse(scheduled_at) <= Date.now()) throw new Error("Select a future time.");
+            setConfirmed(""); setError("");
+            setReview({ department: String(fields.get("department")), doctor: String(fields.get("doctor")), scheduled_at });
+            return "";
+          }}>
+            {(["department", "doctor"] as const).map(name =>
+              <label key={name}>{name === "doctor" ? "Doctor" : "Department"}
+                <select name={name} required defaultValue={(name === "doctor" ? doctor : department) ?? ""}>
+                  <option value="">Select {name}</option>
+                  {data[name === "doctor" ? "doctors" : "departments"].map(row =>
+                    <option key={row.id} value={row.id}>{row.name}</option>)}
+                </select>
+              </label>)}
+            <AppointmentDateFields />
+            <p>Times are in IST. Availability is checked on confirmation.</p>
+          </Form>
+        </div>
+        {review && <div className="booking-review">
+          <h3>Review your visit</h3>
+          <p>{data.doctors.find(d => String(d.id) === review.doctor)?.name}</p>
+          <p>{data.departments.find(d => String(d.id) === review.department)?.name}</p>
+          <p>{visitDate.format(new Date(review.scheduled_at))} IST</p>
+          {error && <p className="live-error" role="alert">{error}</p>}
+          <div className="row-actions">
+            <button className="action" disabled={busy} onClick={()=>setReview(undefined)}>Edit</button>
+            <button className="action primary" disabled={busy} onClick={confirm}>{busy ? "Booking…" : "Confirm booking"}</button>
+          </div>
+        </div>}
       </section>
       <section className="panel"><h2>My appointments</h2>
         {data.appointments.length ? <ul className="portal-record-list">{data.appointments.map((row) => <li key={row.id}>
@@ -190,28 +235,47 @@ function Bills({ data }: { data: PortalData }) {
   );
 }
 
-export function PatientPortal() {
-  const [revision, setRevision] = useState(0);
-  const refresh = () => setRevision((value) => value + 1);
-  const session = useResource<Session>("auth/session/", revision);
-  const portal = useResource<PortalData>(session.value?.patientPortal ? "patient-portal/" : null, revision);
-  if (session.value?.patientPortal) return <div className="patient-portal">
-    <header className="topbar">
-      <a className="portal-brand" href="?patient=1"><Icon name="doctor" /> CareOS <span>Patient Portal</span></a>
-      <button className="action" onClick={async () => { await auth("logout"); refresh(); }}>Sign out</button>
-    </header>
-    <main className="portal-main"><Data state={portal}>{(data) => <PortalBody data={data} refresh={refresh} />}</Data></main>
-  </div>;
-  return <div className="login-page patient-login">
-    <header><a className="brand" href="./">CareOS</a></header>
-    <main className="login-main"><section className="panel login-panel"><span className="portal-tool-icon"><Icon name="person" /></span><h1>Patient portal sign-in</h1>
-      <p className="muted">Sign in to manage your appointments and access your records.</p>
-      <Data state={session}>{() => <Form label="Sign in" submit={async (data) => {
-        await auth("login", { ...Object.fromEntries(data), workspace: "patient" }); refresh(); return "";
-      }}>
-        <label>Username<input name="username" required autoComplete="username" /></label>
-        <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
-      </Form>}</Data>
-    </section></main>
-  </div>;
+type PatientDoctor = {
+  id: number; display_name: string; specialty: string; credentials: string; experience_years: number | null;
+  subspecialty: string; has_photo: boolean; demo: boolean;
+};
+
+function OurDoctors({department, choose}: {department?: Option; choose: (id:number)=>void}) {
+  const directory = useResource<PatientDoctor[]>("patient-portal/doctors/");
+  const [query, setQuery] = useState("");
+  const [specialty, setSpecialty] = useState<string>();
+  const [years, setYears] = useState(0);
+  return <Data state={directory}>{doctors => {
+    const options = Array.from(new Set(doctors.map(d => d.specialty).filter(Boolean))).sort();
+    const matching = options.find(s => s.toLowerCase() === department?.name.toLowerCase());
+    const filter = specialty ?? matching ?? "";
+    const results = doctors.filter(d => (!filter || d.specialty === filter) && (!years || (d.experience_years ?? 0) >= years)
+      && [d.display_name, d.specialty, d.subspecialty].some(field => field.toLowerCase().includes(query.trim().toLowerCase())));
+    return <section className="patient-doctors">
+      {department && <p>Selected department · {department.name}. {!matching && "No exact specialty match. Showing the facility directory."}</p>}
+      <div className="row-actions">
+        <label>Search doctors<input type="search" placeholder="Name or specialty" value={query}
+          onChange={event => setQuery(event.target.value)} /></label>
+        <label>Specialty<select value={filter} onChange={e=>setSpecialty(e.target.value)}>
+          <option value="">All specialties</option>{options.map(s=><option key={s}>{s}</option>)}
+        </select></label>
+        <label>Experience<select value={years} onChange={e=>setYears(Number(e.target.value))}>
+          <option value="0">Any experience</option>{[5,10,15,20].map(y=><option key={y} value={y}>{y}+ years</option>)}
+        </select></label>
+      </div>
+      <ul>{results.map(d => <li className="panel" key={d.id}>
+        {d.has_photo ? <img loading="lazy" alt="" src={`/api/v1/patient-portal/doctors/${d.id}/photo/`}/> :
+          <span className="portal-tool-icon"><Icon name="doctor" /></span>}
+        <div><strong>{d.display_name}</strong><p>{d.specialty}</p>
+          {d.demo && <small>Fictional demo profile</small>}
+          <details><summary>View Profile</summary>
+            <p>{[d.credentials, d.subspecialty, d.experience_years != null && d.experience_years + " years of experience"].filter(Boolean).join(" · ") || "No additional details."}</p>
+          </details>
+          <button className="action primary" onClick={()=>choose(d.id)}>Book Appointment</button>
+        </div>
+      </li>)}</ul>
+      {!results.length && <p role="status">{doctors.length ? "No matching doctors." : "Contact reception for the current doctor list."}</p>}
+      <a className="action" href={serviceHash("appointments")}>All appointments</a>
+    </section>;
+  }}</Data>;
 }

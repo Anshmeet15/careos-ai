@@ -84,6 +84,7 @@ class RoleAssignment(models.Model):
 
 
 class PatientPortalAccount(models.Model):
+    demo_otp = models.BooleanField(default=False)
     patient = models.OneToOneField("Patient", on_delete=models.PROTECT)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 

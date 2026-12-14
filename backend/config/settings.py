@@ -94,3 +94,9 @@ LOGGING = {
         "django.security": {"handlers": ["quiet"], "propagate": False},
     },
 }
+
+PATIENT_PORTAL_FACILITY_ID = os.getenv("PATIENT_PORTAL_FACILITY_ID") or None
+PUBLIC_DEPARTMENTS = [name.strip() for name in os.getenv("PUBLIC_DEPARTMENTS", "").split(",") if name.strip()]
+PUBLIC_HOSPITAL_PROFILE = os.getenv("PUBLIC_HOSPITAL_PROFILE") == "true"
+# Local synthetic demos only. No codes are sent to a phone or email provider.
+DEMO_OTP = not ON_VERCEL and os.getenv("CAREOS_DEMO_OTP") == "true"

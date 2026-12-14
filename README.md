@@ -1,5 +1,7 @@
 ﻿# CareOS AI
 
+**AI assistants** should read [ai.md](ai.md) first, then follow [AGENTS.md](AGENTS.md) before starting work.
+
 Browser-based clinic software for localhost development. The clinic workflow supports staff setup, patient registration and search, appointments and check-in, the OPD queue, draft notes with separate clinician sign-off, and cash bills with printable receipts.
 
 ## Start the rebuild on Windows

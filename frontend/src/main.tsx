@@ -1,11 +1,12 @@
 ﻿import { PublicStation } from "./operations";
-import { PatientPortal } from "./patientPortal";
+import { serviceFor, serviceHash } from "./patientPortal";
 import { HospitalLanding, isPortalSection } from "./hospitalLanding";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, type IconName } from "./icons";
 import { LiveApp } from "./live";
 import "./styles.css";
+import "./theme.css";
 
 const navigation: [string, IconName][] = [
   ["Dashboard", "home"], ["Front Desk", "person"], ["Patients", "people"], ["Appointments", "calendar"],
@@ -132,9 +133,17 @@ if (launching) {
   params.delete("launch");
   window.history.replaceState({ careosSignInRequired: true }, "", `?${params}${window.location.hash}`);
 }
-const crm = params.get("crm") === "1" || Boolean(window.location.hash && !isPortalSection(window.location.hash));
+// Preserve bookmarked patient links while keeping every user service on the website.
+const legacyPatient = params.get("patient") === "1";
+if (legacyPatient && !preview && !params.has("station")) {
+  const target = serviceHash(location.hash.slice(1));
+  const fallback = location.hash === "#patient-login" ? "#patient-login" :
+    params.get("access") === "new" ? "#portal-register" : "#user-login";
+  history.replaceState(null, "", "/" + (serviceFor(target) ? target : fallback));
+}
+const crm = !legacyPatient && (params.get("crm") === "1" || Boolean(location.hash && !isPortalSection(location.hash)));
 createRoot(document.getElementById("root")!).render(
-  params.has("station") ? <PublicStation params={params} /> : preview ? <Dashboard /> : params.get("patient") === "1" ? <PatientPortal /> : crm ? <LiveApp
+  params.has("station") ? <PublicStation params={params} /> : preview ? <Dashboard /> : crm ? <LiveApp
     launched={params.get("crm") === "1"}
     requireSignIn={Boolean(window.history.state?.careosSignInRequired)}
   /> : <HospitalLanding />,

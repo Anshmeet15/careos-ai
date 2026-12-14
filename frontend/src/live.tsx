@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { canOpenModule, crmGroups } from "./crmModules";
 import { Icon } from "./icons";
 import { ClinicFlow, type ClinicPage } from "./workflow";
@@ -65,77 +65,31 @@ function Brand() {
 }
 
 export function LiveApp({ launched, requireSignIn }: { launched: boolean; requireSignIn: boolean }) {
-  const [session, setSession] = useState<Session>();
-  const [signInAllowed, allowSignIn] = useState(launched);
-  const [signInRequired, setSignInRequired] = useState(requireSignIn);
+  const session = useResource<Session>("auth/session/");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [attempt, retry] = useState(0);
   const health = useResource<{ status: string }>("health/");
   const readiness = useResource<{ database: string }>("ready/");
   const status = health.error ? "Backend unavailable" : readiness.error ? "Database unavailable"
     : health.value && readiness.value ? "Local system ready" : "Checking local system";
 
-  useEffect(() => {
-    const controller = new AbortController();
-    request<Session>("auth/session/", { signal: controller.signal }).then(
-      (value) => { if (!controller.signal.aborted) setSession(value); },
-      (failure: Error) => { if (!controller.signal.aborted) setError(failure.message); },
-    );
-    return () => controller.abort();
-  }, [attempt]);
-
-  async function submit(path: "login" | "logout", values?: object) {
+  async function signOut() {
     setBusy(true);
-    setError("");
     try {
-      const nextSession = await auth(path, values);
-      if (path === "login" && nextSession.username) {
-        window.history.replaceState(null, "");
-        setSignInRequired(false);
-      }
-      setSession(nextSession);
+      await auth("logout");
+      window.location.replace("/");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The request failed.");
-    } finally {
+      setError(failure instanceof Error ? failure.message : "Sign out failed.");
       setBusy(false);
     }
   }
 
-  function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    void submit("login", { username: data.get("username"), password: data.get("password"), workspace: "staff" });
+  if (!session.value && !session.error) return <p role="status">Checking session…</p>;
+  if (session.value?.username && !session.value.patientPortal && !requireSignIn) {
+    return <FacilityDashboard username={session.value.username} status={status} error={error}
+      signOut={signOut} busy={busy} />;
   }
-
-  if (session?.username && !session.patientPortal && !signInRequired) return <FacilityDashboard username={session.username} status={status} error={error}
-    signOut={() => {
-      allowSignIn(true);
-      window.history.replaceState(null, "", "?crm=1");
-      void submit("logout");
-    }} busy={busy} />;
-
-  if (!signInAllowed) return <HospitalLanding />;
-
-  return <div className="login-page">
-    <header><Brand /></header>
-    <main className="login-main">
-      <section className="panel login-panel">
-        <h1>Staff sign-in</h1>
-        <p role="status">{status}</p>
-        {session?.patientPortal && <p>Sign in with your staff account to open CRM tools.</p>}
-        {error && <p className="live-error" role="alert">{error}</p>}
-        {!session ? (error
-          ? <button className="action" onClick={() => { setError(""); retry(attempt + 1); }}>Try again</button>
-          : <p>Checking session…</p>)
-          : <form onSubmit={signIn}>
-            <label>Username<input name="username" autoComplete="username" required maxLength={150} /></label>
-            <label>Password<input name="password" type="password" autoComplete="current-password" required maxLength={1024} /></label>
-            <button type="submit" className="action primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-          </form>}
-      </section>
-    </main>
-  </div>;
+  return <HospitalLanding initial={launched ? "staff" : undefined} />;
 }
 
 function locationSelection() {
@@ -145,11 +99,19 @@ function locationSelection() {
   return {page: (!page || page === "home" ? "dashboard" : page) as ClinicPage, facility: undefined, intent: undefined};
 }
 
+const compactNavigation = "(max-width: 720px)";
+
 function FacilityDashboard({ username, status, error, signOut, busy }: {
   username: string; status: string; error: string; signOut: () => void; busy: boolean;
 }) {
   const facilities = useResource<Facility[]>("facilities/");
-  const [collapsed, setCollapsed] = useState(() => window.matchMedia("(max-width: 720px)").matches);
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia(compactNavigation).matches);
+  useEffect(() => {
+    const media = window.matchMedia(compactNavigation);
+    const update = () => setCollapsed(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [selected, setSelected] = useState<number | undefined>(() => locationSelection().facility);
   const [navigation, navigate] = useState<{ page: ClinicPage; intent?: string }>(() => locationSelection());
   const [revision, refresh] = useState(0);
@@ -165,7 +127,7 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
       if (page !== locationSelection().page || intent !== locationSelection().intent) window.history.pushState(null, "", `#${page}`);
       navigate({ page, intent });
       window.scrollTo(0, 0);
-      if (window.matchMedia("(max-width: 720px)").matches) setCollapsed(true);
+      if (window.matchMedia(compactNavigation).matches) setCollapsed(true);
     }
   }
   useEffect(() => {

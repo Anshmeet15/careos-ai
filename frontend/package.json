@@ -3,8 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --loader:.webp=file --minify --outdir=dist && node -e \"require('node:fs').copyFileSync('index.html','dist/index.html')\"",
-    "start": "esbuild src/main.tsx --bundle --loader:.webp=file --outdir=dist --servedir=dist --serve=127.0.0.1:15174"
+    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --loader:.png=dataurl --loader:.webp=file --loader:.woff2=file --minify --outdir=dist && node -e \"require('node:fs').copyFileSync('index.html','dist/index.html')\"",
+    "start": "esbuild src/main.tsx --bundle --loader:.png=dataurl --loader:.webp=file --loader:.woff2=file --outdir=dist --servedir=dist --serve=127.0.0.1:15174"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

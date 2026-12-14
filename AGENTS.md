@@ -2,6 +2,7 @@
 
 ## Before starting
 
+- Read [ai.md](ai.md) first for current project context, decisions and verification history.
 - Read `docs/implementation-roadmap.md` before implementing anything.
 - If `CareOS_AI_CLAUDE.md` or `CLAUDE.md` exists, read it for product requirements.
 - Check the existing files and Git status. Preserve existing work.
@@ -26,5 +27,6 @@
 ## Before completing a phase
 
 - Run the relevant tests and roadmap acceptance checks.
+- Keep [ai.md](ai.md) current after meaningful changes, including checks run and remaining issues.
 - Report the files changed, commands run, actual test results, and any blockers.
 - Stop at the end of the requested phase.

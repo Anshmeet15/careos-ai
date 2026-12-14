@@ -210,6 +210,19 @@ function offsetDay(day: string, offset: number) {
 }
 
 function AppointmentDesk({ scope, departments, intent, open, revision, refresh, roles }: Props) {
+  const [scheduleRevision, reloadSchedule] = useState(0);
+  useEffect(() => {
+    if (intent) return;
+    const check = () => {
+      if (!document.hidden) reloadSchedule(version => version + 1);
+    };
+    const timer = window.setInterval(check, 15000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [intent]);
   const [date, setDate] = useState(clinicDate);
   const [days, setDays] = useState(7);
   const [doctorFilter, setDoctorFilter] = useState("");
@@ -217,7 +230,7 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
   const booking = useRef<HTMLHeadingElement>(null);
   const doctors = useResource<Doctor[]>(scope + "doctors/", revision);
   const visits = useResource<Visit[]>(intent === "today" ? null : scope + "appointments/" +
-    (days ? `?from=${encodeURIComponent(date)}&days=${days}` : ""), revision);
+    (days ? `?from=${encodeURIComponent(date)}&days=${days}` : ""), revision + scheduleRevision);
   const doctorId = /^doctor-(\d+)$/.exec(intent ?? "")?.[1];
   const patientIntent = /^patient-(\d+)(?:-enquiry-(\d+))?$/.exec(intent ?? "");
   const patientId = patientIntent?.[1];
@@ -241,7 +254,7 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
   }, [selectedVisit?.id]);
   const canBook = roles.includes("reception");
   const schedule = <section className="panel appointment-schedule">
-    <div className="section-header"><h2>Appointment schedule</h2>
+    <div className="section-header"><div><h2>Appointment schedule</h2><small>Refreshes every 15 seconds</small></div>
       <div className="row-actions" role="group" aria-label="Schedule view">
         {[[1, "Day"], [7, "Week"], [0, "Recent visits"]].map(([value, label]) =>
           <button key={value} type="button" className={value === days ? "action primary" : "action"}

@@ -364,63 +364,6 @@ tbody tr:hover td { background: #fafaff; }
 .branding-field img { width: 128px; height: 76px; object-fit: contain; object-position: left center; }
 .branding-field label.branding-remove { display: flex; align-items: center; gap: 8px; }
 .branding-remove input[type=checkbox] { width: auto; }
-.hospital-landing {
-  min-height: 100vh;
-  --landing-blue: #91c9ff;
-  --landing-action: #a8e2ff;
-  --landing-muted: #b7c9e7;
-  --teal: var(--landing-blue);
-  color: #f3f7ff;
-  background: radial-gradient(ellipse at 80% 23%, #173f83 0%, transparent 47%),
-    linear-gradient(145deg, #08152e 35%, #102b59 100%);
-  border-top: 4px solid #39a8ec;
-}
-.landing-header, .landing-main { width: min(100%, 1320px); margin-inline: auto; padding-inline: clamp(20px, 5vw, 68px); }
-.landing-header { display: flex; align-items: center; justify-content: space-between; min-height: 84px; gap: 16px; }
-.landing-brand { display: inline-flex; align-items: center; gap: 10px; font-size: clamp(17px, 2vw, 22px); font-weight: 750; text-decoration: none; color: inherit; }
-.landing-brand span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #fff; background: #1d55aa; font-size: 23px; }
-.landing-staff-link {
-  color: #edf5ff; text-decoration: none; font-weight: 700; white-space: nowrap;
-  padding: 9px 13px; border: 1px solid #5476ab; border-radius: 8px;
-}
-.landing-staff-link:hover { background: #244779; }
-.landing-main { padding-top: clamp(18px, 4vw, 56px); padding-bottom: 32px; }
-.landing-hero { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(26px, 5vw, 68px); }
-.landing-copy h1 { font-size: clamp(2.65rem, 5.7vw, 5.15rem); line-height: 1.01; letter-spacing: -.057em; max-width: 12ch; }
-.landing-copy p { color: var(--landing-muted); line-height: 1.6; font-size: clamp(1rem, 1.5vw, 1.2rem); max-width: 39ch; margin: 22px 0 28px; }
-.landing-launch { min-height: 50px; padding-inline: 18px; text-decoration: none; }
-.landing-launch.action.primary { background: var(--landing-action); border-color: var(--landing-action); color: #14213b; }
-.landing-launch.action.primary:hover { background: #cbf0ff; border-color: #cbf0ff; }
-.landing-launch span { margin-left: 10px; }
-.landing-visual { margin: 0; }
-.landing-hospital-image { min-height: 300px; aspect-ratio: 4/3; border-radius: 28px; background: #17346a center / cover no-repeat; border: 1px solid #6989ba; }
-.landing-visual figcaption { margin-top: 8px; font-size: .75rem; color: var(--landing-muted); text-align: right; }
-.landing-services { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(24px, 5vw, 68px); border-block: 1px solid #45618d; background: #142c55; }
-.landing-services > div { display: flex; align-items: start; gap: 12px; padding: 18px; }
-.landing-services > div + div { border-inline-start: 1px solid #45618d; }
-.landing-services svg { color: var(--teal); }
-.landing-services strong, .landing-services span span { display: block; }
-.landing-services span span { color: var(--landing-muted); margin-top: 4px; font-size: .875rem; }
-@media (max-width: 740px) {
-  .landing-header { min-height: 68px; }
-  .landing-hero { grid-template-columns: 1fr; }
-  .landing-hospital-image { min-height: 0; border-radius: 18px; aspect-ratio: 3/2; }
-  .landing-services { grid-template-columns: 1fr; }
-  .landing-services > div + div { border-inline-start: 0; border-top: 1px solid #45618d; }
-}
-.landing-hospital-image { background-image: url("./hospital-exterior.webp"); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .landing-copy { animation: landing-arrive .55s ease-out both; }
-  .landing-visual { animation: landing-arrive .65s .07s ease-out both; }
-  .landing-services { animation: landing-arrive .55s .16s ease-out both; }
-  .landing-launch { transition: transform .2s ease, box-shadow .2s ease; }
-  .landing-launch:hover { transform: translateY(-2px); box-shadow: 0 9px 20px #050d29aa; }
-}
-@keyframes landing-arrive {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 /* CareOS staff workspace */
 .live-shell, .login-page, .patient-portal {
   --teal: #0965a9;
@@ -505,47 +448,11 @@ tbody tr:hover td { background: #fafaff; }
   .login-page .login-main { justify-content: center; }
 }
 
-.landing-footer {
-  margin-top: 24px;
-  background: #091830;
-  border-top: 1px solid #42608a;
-}
-.landing-footer-inner {
-  width: min(100%, 1320px);
-  margin-inline: auto;
-  padding-inline: clamp(20px, 5vw, 68px);
-}
-.landing-footer-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
-  gap: clamp(18px, 3vw, 40px);
-  padding-block: clamp(24px, 4.5vw, 54px);
-}
-.landing-footer h2 { margin: 0 0 12px; font-size: 1rem; color: #f3f7ff; }
-.landing-footer p { color: var(--landing-muted); font-size: .9375rem; line-height: 1.55; }
-.landing-footer ul { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
-.landing-footer a { color: #a3cfff; text-underline-offset: 3px; font-size: .9375rem; }
-.landing-footer a:hover { color: #fff; }
-.landing-footer-bottom {
-  border-top: 1px solid #38527b;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 10px; padding-block: 16px; color: var(--landing-muted);
-}
-.landing-services > div:target { background: #244779; }
-@media (max-width: 850px) {
-  .landing-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 480px) {
-  .landing-footer-grid { grid-template-columns: 1fr; }
-}
-
-
 .clinic-form label.check-control { display: flex; align-items: center; gap: 8px; }
 .clinic-form .check-control input { width: auto; }
 .workflow-settings { margin-top: 16px; }
 .workflow-rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-top: 10px; }
 .workflow-rule-grid h3 { margin-top: 0; }
-.landing-access { justify-content: flex-end; }
 .patient-portal { min-height: 100dvh; }
 .patient-portal .topbar { justify-content: space-between; }
 .patient-portal main { max-width: 1150px; margin-inline: auto; }
@@ -704,10 +611,21 @@ tbody tr:hover td { background: #fafaff; }
 .portal-contacts div { display: grid; gap: 4px; padding: 8px 0; }
 .portal-contacts dt { font-weight: 700; }
 .portal-contacts dd { margin: 0; }
-.patient-login { background-image: linear-gradient(90deg, #16375233, #0965a9b8), url("./hospital-exterior.webp"); }
-.patient-login .portal-tool-icon { margin-bottom: 10px; }
 @media (max-width: 590px) {
   .portal-hero { min-height: 220px; background-image: linear-gradient(90deg, #e3f6fc, #e3f6fce8), url("./crm-art/hospital-exterior.webp"); }
   .portal-nav { gap: 6px; }
   .portal-nav a { padding: 7px 10px; font-size: .875rem; }
 }
+
+.patient-doctors label { display: grid; gap: 6px; max-width: 440px; font-weight: 600; }
+.patient-doctors input { padding: 12px; border: 1px solid #abbdce; border-radius: 10px; font: inherit; min-width: 0; }
+.patient-doctors ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr)); gap: 14px; padding: 0; }
+.patient-doctors li { display: flex; align-items: center; gap: 14px; padding: 20px; overflow-wrap: anywhere; }
+.patient-doctors p { margin: 4px 0; color: #076aa9; }
+.patient-doctors small { color: var(--portal-muted); }
+.patient-doctors img { width: 72px; height: 86px; object-fit: cover; border-radius: 14px; }
+.patient-doctors select { padding: 12px; border-radius: 10px; border: 1px solid #abbdce; font: inherit; background: white; max-width: 100%; }
+.patient-doctors details, .booking-review p { margin-block: 12px; }
+.patient-doctors summary { cursor: pointer; }
+.patient-doctors li { align-items: start; }
+.patient-doctors .row-actions > label { min-width: 0; }
