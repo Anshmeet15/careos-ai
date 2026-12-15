@@ -206,3 +206,9 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 - 14 December 2026. The staff CRM sidebar uses the supplied PNGs for matching modules, bundled locally from frontend/src/module-icons. Unmatched modules use their existing icons. The original icons folder is preserved. Docker frontend build and database readiness passed. Edge verified 13 visible custom icons in expanded and collapsed sidebar and navigation to Appointments with the demo staff account.
 - Staff sidebar PNGs use a light blue tint against the dark theme and turn white on hover or selection. Docker frontend build passed, and the updated CSS was verified on the localhost gateway.
 - Merged the sidebar icon changes with the current website and portal updates. npm ci and npm run build passed against the combined checkout. Original source PNGs remain in the local icons folder.
+
+## Production release · 15 December 2026
+
+- Deployed GitHub master fd91728 from a clean Git archive through the Vercel CLI. Staged the production build without assigning the domain, then promoted the Ready deployment after smoke checks and schema verification.
+- Created an encrypted PostgreSQL snapshot and verified an isolated PostgreSQL 18 restore before applying clinic migrations 0026–0032. Production migrate --check passed. The live domain serves the updated homepage video assets and staff icon tint. Staff/patient entry routes, session endpoint, public hospital endpoint and database readiness returned HTTP 200. Authenticated production workflows were not exercised.
+- The Vercel CLI twice rejected connecting the private GitHub repository. Project inspection still shows Git Repository Not connected. Future automatic deployments require granting the Vercel GitHub App access to the repository. The temporary verification bypass was revoked.
