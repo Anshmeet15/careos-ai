@@ -310,3 +310,9 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 - Docker frontend build and signed-in Edge checks passed for the staff Contact Us link, direct popup route, and removed navigation entry.
 - The user then requested shared persistence. The website now saves Contact Us submissions in CareOS PostgreSQL through a same-origin, CSRF-protected action, without an external provider. Reception and facility admins view facility-scoped records under Front Desk → Contact Us. Migration 0036 adds message storage and the staff inbox retains a link to the public form. Previously downloaded drafts were never submitted.
 - Docker frontend build, migration drift check, and 11 Django tests passed. Edge submitted synthetic message #1 and verified it in the authorized staff inbox after refresh.
+
+## Production release of 33ddea1 · 15 December 2026
+
+- Pushed the reviewed code to GitHub main. All 81 local PostgreSQL-backed tests and GitHub Actions run 49584300428 passed.
+- Vercel Git integration was disconnected. Staged a clean Git archive using the CLI, applied and verified additive clinic migrations 0033–0036 through a separate production build using its configured connection, then promoted the clean release to the live domain. The migration-only build completed its database step before a later packaging failure and was not promoted. Revoked the temporary verification bypass.
+- The public domain served the new frontend assets, database readiness returned ok, and the staff session endpoint returned 200. The production public facility is unset and there are no published public departments in that response. Facility-dependent public submissions require production configuration. The local demo data and local environment files were excluded.
