@@ -46,7 +46,11 @@ def assignee_at(facility, pk):
 
 
 def present(row):
-    return {**EnquiryInput(row).data, "id": row.pk, "assignee": row.assignee.get_username(),
+    portal = getattr(row, "portalrequest", None)
+    requested = ({"doctor": portal.doctor.user_id, "department": portal.doctor.clinichours.department_id,
+                  "at": portal.preferred_at} if portal and portal.preferred_at and portal.doctor
+                 and hasattr(portal.doctor, "clinichours") else None)
+    return {"requested": requested, **EnquiryInput(row).data, "id": row.pk, "assignee": row.assignee.get_username(),
             "patient_id": row.patient_id, "appointment_id": row.appointment_id, "outcome": row.outcome,
             "completed_at": row.completed_at}
 
@@ -65,7 +69,7 @@ def collection(request, organization_id, facility_id):
     today = timezone.localdate(timezone=CLINIC_TIME)
     period = request.query_params.get("view", "today")
     days = {"today": {"due_date": today}, "overdue": {"due_date__lt": today}, "upcoming": {"due_date__gt": today}}
-    rows = Enquiry.objects.filter(facility=facility).select_related("assignee")
+    rows = Enquiry.objects.filter(facility=facility).select_related("assignee", "portalrequest__doctor__clinichours")
     if period == "completed":
         rows = rows.filter(completed_at__isnull=False).order_by("-completed_at", "-pk")
     elif period in days:

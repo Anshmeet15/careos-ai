@@ -211,7 +211,6 @@ const reportPath = "hospital/report-otp/";
 type ReportResponse = { demo_code?: string; expires_in: number; reports?: PortalData["reports"] };
 
 export function LabReports() {
-  const info = useResource<{ sample: string }>(reportPath);
   const [phone, setPhone] = useState("");
   const [challenge, setChallenge] = useState<ReportResponse>();
   const [busy, setBusy] = useState(false);
@@ -249,10 +248,8 @@ export function LabReports() {
     <h3>View reports</h3>
     <label>Registered mobile number<input type="tel" required value={phone} readOnly={!!challenge}
       pattern="[0-9]{10}" maxLength={10} placeholder="10-digit mobile number" onChange={e => setPhone(e.target.value)} /></label>
-    {!challenge && info.value?.sample && <button type="button" onClick={() => setPhone(info.value!.sample)}>
-      Use demo number · {info.value.sample}</button>}
     {challenge && <>
-      {challenge.demo_code ? <p>Local demo OTP <strong>{challenge.demo_code}</strong> · No SMS sent.</p> :
+      {challenge.demo_code ? <p>Local verification code <strong>{challenge.demo_code}</strong> · No SMS sent.</p> :
         <p>If this number matches one registered patient, use the OTP sent to it. Otherwise contact reception.</p>}
       <label>Enter OTP<input key={challenge.demo_code} name="code" required inputMode="numeric" pattern="[0-9]{6}"
         maxLength={6} autoComplete="one-time-code" /></label>
@@ -332,7 +329,7 @@ export function OurDoctors({ department, choose, guest = false }: {
         {d.has_photo ? <img loading="lazy" alt="" src={`/api/v1/${guest ? "hospital" : "patient-portal"}/doctors/${d.id}/photo/`}/> :
           <span className="portal-tool-icon"><Icon name="doctor" /></span>}
         <div><strong>{d.display_name}</strong><p>{d.specialty}</p>
-          {d.demo && <small>Fictional demo profile</small>}
+          {d.demo && <small>Illustrative profile</small>}
           <details><summary>View Profile</summary>
             <p>{[d.credentials, d.subspecialty, d.experience_years != null && d.experience_years + " years of experience"].filter(Boolean).join(" · ") || "No additional details."}</p>
           </details>

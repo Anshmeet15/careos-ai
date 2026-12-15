@@ -102,3 +102,16 @@ PUBLIC_HOSPITAL_PROFILE = os.getenv("PUBLIC_HOSPITAL_PROFILE") == "true"
 DEMO_OTP = not ON_VERCEL and os.getenv("CAREOS_DEMO_OTP") == "true"
 # Dotted path to an approved server-side callable accepting (E.164 number, OTP).
 REPORT_SMS_SENDER = os.getenv("CAREOS_REPORT_SMS_SENDER", "")
+
+CAREOS_FOLLOWUP_DAYS = int(os.getenv("CAREOS_FOLLOWUP_DAYS", "7"))
+CAREOS_WHATSAPP_PROVIDER = os.getenv("CAREOS_WHATSAPP_PROVIDER", "off")
+CAREOS_WHATSAPP_ACCESS_TOKEN = os.getenv("CAREOS_WHATSAPP_ACCESS_TOKEN", "")
+CAREOS_WHATSAPP_PHONE_ID = os.getenv("CAREOS_WHATSAPP_PHONE_ID", "")
+CAREOS_WHATSAPP_GRAPH_VERSION = os.getenv("CAREOS_WHATSAPP_GRAPH_VERSION", "")
+CAREOS_WHATSAPP_LANGUAGE = os.getenv("CAREOS_WHATSAPP_LANGUAGE", "en")
+CAREOS_WHATSAPP_APP_SECRET = os.getenv("CAREOS_WHATSAPP_APP_SECRET", "")
+CAREOS_WHATSAPP_VERIFY_TOKEN = os.getenv("CAREOS_WHATSAPP_VERIFY_TOKEN", "")
+CAREOS_WHATSAPP_TEMPLATES = {
+    kind: os.getenv("CAREOS_WHATSAPP_TEMPLATE_" + kind.upper(), "")
+    for kind in ("booking", "queue_soon", "queue_delay", "called", "prescription", "follow_up")
+}

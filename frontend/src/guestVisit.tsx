@@ -1,271 +1,247 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { post, useResource } from "./live";
 import { Icon } from "./icons";
 import { clinicDate } from "./workflow";
 import type { PatientDoctor } from "./patientPortal";
+import { Directory } from "./publicCare";
 
-const steps = ["Department", "Doctor", "Date", "Time", "Details", "Review"];
+export const appointmentSteps = ["Department & doctor", "Day & time", "Your details"];
+const timeFormat = new Intl.DateTimeFormat("en-IN", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+const visitFormat = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "full",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+const dayFormat = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "full",
+  timeZone: "Asia/Kolkata",
+});
+type Slots = { starts_at: string[] };
+
 export function GuestVisit({
   departments,
+  directory,
   selected,
   doctor,
 }: {
   departments: { id: number; name: string }[];
+  directory: { value?: PatientDoctor[]; error?: string };
   selected?: number;
   doctor?: number;
 }) {
-  const doctors = useResource<PatientDoctor[]>("hospital/appointments/");
-  const [unit, setUnit] = useState(String(selected || "")),
-    [clinician, setClinician] = useState(String(doctor || ""));
-  const [date, setDate] = useState(""),
-    [time, setTime] = useState(""),
-    [name, setName] = useState(""),
-    [phone, setPhone] = useState("");
-  const [step, move] = useState(0),
-    [error, fail] = useState(""),
-    [busy, setBusy] = useState(false),
-    [receipt, done] = useState<number>();
-  const dept = departments.find((d) => String(d.id) === unit);
-  const options = doctors.value || [],
-    picked = options.find((d) => String(d.id) === clinician);
-  const preferred = date + "T" + time + ":00+05:30";
-  const values = [
-    dept?.name || "Help me choose",
-    picked?.display_name || "Any available doctor",
-    date,
-    time + " IST",
-    name + " · " + phone,
-  ];
-  function jump(i: number) {
-    move(i);
+  const [department, setDepartment] = useState(selected);
+  const [clinician, setClinician] = useState(doctor);
+  const [chosenDate, setDate] = useState("");
+  const [chosenSlot, setSlot] = useState("");
+  const [preferredTime, setPreferredTime] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [step, move] = useState(doctor ? 1 : 0);
+  const [error, fail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [receipt, done] = useState<{ id: number; time: string }>();
+  const [revision, refreshSlots] = useState(0);
+
+  const schedule = useResource<Slots>(
+    clinician && step > 0 && !receipt ? `hospital/doctors/${clinician}/slots/` : null,
+    revision,
+  );
+  const flow = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const heading = flow.current?.querySelector<HTMLElement>(
+      step === 0 ? "#service-title" : ".visit-step-title",
+    );
+    heading?.scrollIntoView({ block: "start" });
+    heading?.focus({ preventScroll: true });
+  }, [step, receipt]);
+
+  const picked = directory.value?.find((d) => d.id === clinician);
+  const unit = department || picked?.department;
+  const dept = departments.find((d) => d.id === unit);
+  const days = [...new Set(schedule.value?.starts_at.map((slot) => slot.slice(0, 10)))];
+  const date = clinician ? (days.includes(chosenDate) ? chosenDate : days[0] || "") : chosenDate || clinicDate();
+  const slots = schedule.value?.starts_at.filter((slot) => slot.startsWith(date)) || [];
+  const preferred = clinician ? chosenSlot : `${date}T${preferredTime}:00+05:30`;
+
+  function goTo(index: number) {
+    move(index);
     fail("");
   }
-  async function next(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+
+  function chooseDoctor(id?: number, departmentId?: number) {
+    setDepartment(departmentId);
+    setClinician(id);
+    setDate("");
+    setSlot("");
+    setPreferredTime("");
+    goTo(1);
+  }
+
+  async function next(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (busy) return;
-    if (step >= 3 && !(Date.parse(preferred) > Date.now())) {
-      move(3);
-      fail("Choose a future time in India or go back to change the date.");
+    if (!(Date.parse(preferred) > Date.now()) || (clinician && !slots.includes(chosenSlot))) {
+      move(1);
+      fail("Choose an available future time.");
       return;
     }
-    if (step === 4 && !name.trim()) {
+    if (step === 1) {
+      goTo(2);
+      return;
+    }
+    if (!name.trim()) {
       fail("Please enter your name.");
-      return;
-    }
-    if (step < 5) {
-      jump(step + 1);
       return;
     }
     setBusy(true);
     fail("");
     try {
-      const result = await post<{ id: number }>("hospital/appointments/", {
+      const { id } = await post<{ id: number }>("hospital/appointments/", {
         name: name.trim(),
         phone,
-        preferred,
-        department: unit || undefined,
-        doctor: clinician || undefined,
+        department: unit,
+        doctor: clinician,
+        ...(clinician ? { slot: chosenSlot } : { preferred }),
       });
-      done(result.id);
+      done({ id, time: preferred });
     } catch (e) {
+      if (clinician && e instanceof Error && e.message.startsWith("That slot is no longer available")) {
+        setSlot("");
+        refreshSlots((value) => value + 1);
+        move(1);
+      }
       fail((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
+
+  if (step === 0) return (
+    <main id="website-care" ref={flow}>
+      <Directory booking directory={directory} departments={departments}
+        selected={selected} book={chooseDoctor} />
+    </main>
+  );
+
   return (
-    <main id="website-care" className="visit-flow">
+    <main id="website-care" className="visit-flow" ref={flow}>
       <a href="#portal-top">← Back to home</a>
       <div className="visit-panel">
         <aside>
           <Icon name="calendar" />
-          <h1 id="service-title" tabIndex={-1}>
-            Request an appointment
-          </h1>
-          <p>Reception will call to confirm the doctor and time.</p>
+          <h1 id="service-title" tabIndex={-1}>Request an appointment</h1>
+          <p>Reception will call to confirm your visit.</p>
           <ol>
-            {steps.map((s, i) => (
-              <li
-                key={s}
-                aria-current={i === step ? "step" : undefined}
-                className={i < step ? "finished" : ""}
-              >
-                <b>{i < step ? "✓" : i + 1}</b>
-                <span>{s}</span>
+            {appointmentSteps.map((label, index) => (
+              <li key={label} aria-current={index === step ? "step" : undefined} className={index < step ? "finished" : ""}>
+                <b>{index < step ? "✓" : index + 1}</b>
+                <span>{label}</span>
               </li>
             ))}
           </ol>
         </aside>
         {receipt ? (
           <section role="status">
-            <h2>Request received</h2>
-            <p>
-              Appointment request #{receipt} is awaiting confirmation. Your
-              preferred time is {date} at {time} IST.
-            </p>
-            <a className="hs-btn" href="#portal-top">
-              Return home
-            </a>
+            <h2 className="visit-step-title" tabIndex={-1}>Request received</h2>
+            <p>Appointment request #{receipt.id} is awaiting confirmation. Your requested time is {visitFormat.format(new Date(receipt.time))} IST.</p>
+            <a className="hs-btn" href="#portal-top">Return home</a>
           </section>
         ) : (
           <form onSubmit={next}>
-            <small>Step {step + 1} of 6</small>
-            <h2 aria-live="polite">
-              {
-                [
-                  "Choose a department",
-                  "Choose a doctor",
-                  "Choose a preferred date",
-                  "Choose a preferred time",
-                  "Patient details",
-                  "Review your request",
-                ][step]
-              }
-            </h2>
+            <small>Step {step + 1} of {appointmentSteps.length}</small>
+            <h2 className="visit-step-title" tabIndex={-1}>{appointmentSteps[step]}</h2>
             <fieldset disabled={busy} key={step}>
-              {step === 0 && (
-                <label>
-                  Department
-                  <select
-                    value={unit}
-                    onChange={(e) => {
-                      setUnit(e.target.value);
-                      setClinician("");
-                    }}
-                  >
-                    <option value="">Help me choose</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
               {step === 1 && (
-                <>
-                  {doctors.error ? (
-                    <p role="alert">{doctors.error}</p>
-                  ) : !doctors.value ? (
-                    <p role="status">Loading doctors…</p>
-                  ) : null}
-                  <label>
-                    Preferred doctor
-                    <select
-                      value={clinician}
-                      onChange={(e) => setClinician(e.target.value)}
-                    >
-                      <option value="">Any available doctor</option>
-                      {options
-                        .filter(
-                          (d) =>
-                            !unit ||
-                            d.department === Number(unit) ||
-                            (!d.department &&
-                              d.specialty.toLowerCase() ===
-                                dept?.name.toLowerCase()),
-                        )
-                        .map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.display_name} · {d.specialty}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  {picked && (
-                    <p>
-                      {picked.credentials} · {picked.specialty}
-                    </p>
-                  )}
-                  <a href="#portal-service-our-doctors">
-                    Browse doctor profiles →
-                  </a>
-                </>
+                clinician ? (
+                  <>
+                    {picked && <div className="visit-summary">
+                      <strong>{picked.display_name}</strong>
+                      <span>{dept?.name || picked.specialty}</span>
+                    </div>}
+                    {schedule.error ? (
+                      <div role="alert">
+                        <p>{schedule.error}</p>
+                        <button type="button" onClick={() => refreshSlots((value) => value + 1)}>Retry</button>
+                      </div>
+                    ) : !schedule.value ? <p role="status">Checking available times…</p> : !days.length ? (
+                      <div>
+                        <p>This doctor has no available slots for online requests.</p>
+                        <button type="button" onClick={() => chooseDoctor(undefined, dept?.id)}>Ask reception to help</button>
+                      </div>
+                    ) : (
+                      <>
+                        <label>
+                          Appointment date
+                          <select value={date} onChange={(event) => {
+                            setDate(event.target.value);
+                            setSlot("");
+                            fail("");
+                          }}>
+                            {days.map((day) => (
+                              <option key={day} value={day}>
+                                {dayFormat.format(new Date(day + "T00:00:00+05:30"))}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="visit-slot-label">Available times · IST</div>
+                        <div className="visit-slots" role="group" aria-label="Available times">
+                          {slots.map((slot) => (
+                            <button type="button" key={slot} aria-pressed={chosenSlot === slot}
+                              onClick={() => { setSlot(slot); fail(""); }}>
+                              {timeFormat.format(new Date(slot))}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <label>
+                      Preferred date
+                      <input type="date" required min={clinicDate()} value={date}
+                        onChange={(event) => setDate(event.target.value)} />
+                    </label>
+                    <label>
+                      Preferred time (IST)
+                      <input type="time" required value={preferredTime} onChange={(event) => setPreferredTime(event.target.value)} />
+                    </label>
+                    <p>Reception will suggest a doctor and confirm a time.</p>
+                  </>
+                )
               )}
               {step === 2 && (
-                <label>
-                  Preferred date
-                  <input
-                    type="date"
-                    required
-                    min={clinicDate()}
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </label>
-              )}
-              {step === 3 && (
                 <>
-                  <label>
-                    Preferred time (IST)
-                    <input
-                      type="time"
-                      required
-                      value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                    />
-                  </label>
-                  <p>This is a preference. No slot has been reserved.</p>
-                </>
-              )}
-              {step === 4 && (
-                <>
+                  <div className="visit-summary">
+                    <strong>{picked?.display_name || "Doctor to be confirmed"}{dept ? ` · ${dept.name}` : ""}</strong>
+                    <span>{visitFormat.format(new Date(preferred))} IST</span>
+                  </div>
                   <label>
                     Patient name
-                    <input
-                      autoComplete="name"
-                      required
-                      maxLength={150}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
+                    <input autoComplete="name" required maxLength={150} value={name}
+                      onChange={(event) => setName(event.target.value)} />
                   </label>
                   <label>
                     Mobile number
-                    <input
-                      type="tel"
-                      required
-                      pattern="[0-9]{10}"
-                      title="Enter a 10-digit mobile number"
-                      autoComplete="tel"
-                      placeholder="10-digit mobile number"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
+                    <input type="tel" required pattern="[0-9]{10}" title="Enter a 10-digit mobile number"
+                      autoComplete="tel" placeholder="10-digit mobile number" value={phone}
+                      onChange={(event) => setPhone(event.target.value)} />
                   </label>
                 </>
               )}
-              {step === 5 &&
-                values.map((v, i) => (
-                  <button
-                    type="button"
-                    key={i}
-                    className="visit-review"
-                    onClick={() => jump(i)}
-                  >
-                    <span>
-                      {steps[i]}
-                      <strong>{v}</strong>
-                    </span>
-                    Edit
-                  </button>
-                ))}
               {error && <p role="alert">{error}</p>}
               <div className="visit-controls">
-                {step > 0 && (
-                  <button type="button" onClick={() => jump(step - 1)}>
-                    Back
-                  </button>
-                )}
-                <button
-                  className="hs-btn"
-                  disabled={busy || (!!clinician && !picked)}
-                >
-                  {busy
-                    ? "Sending…"
-                    : step === 5
-                      ? "Send appointment request"
-                      : "Continue →"}
+                <button type="button" onClick={() => {
+                  if (step === 2 && clinician) refreshSlots((value) => value + 1);
+                  goTo(step - 1);
+                }}>{step === 1 ? "Back to doctors" : "Back"}</button>
+                <button className="hs-btn" type="submit" disabled={busy || (!!clinician && !slots.includes(chosenSlot))}>
+                  {busy ? "Sending…" : step === 2 ? "Send appointment request" : "Continue →"}
                 </button>
               </div>
             </fieldset>

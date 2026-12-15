@@ -1,4 +1,5 @@
 """Public content is opt-in and limited to the configured portal facility."""
+from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -13,7 +14,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .availability import openings
+from .availability import IST, WINDOW, allowed, openings
 from .demo_otp import demo_facility
 from .models import AuditEvent, Department, DoctorProfile, Enquiry, Facility, HospitalProfile, RoleAssignment
 from .patient_portal import PatientLoginThrottle
@@ -54,6 +55,14 @@ def public_profiles(facility):
     ).exclude(display_name="")
 
 
+def public_hours(profile, facility):
+    hours = getattr(profile.assignment, "clinichours", None)
+    if (hours and hours.department.facility_id == facility.pk
+            and hours.department.name in settings.PUBLIC_DEPARTMENTS):
+        return hours
+    return None
+
+
 @never_cache
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -68,16 +77,39 @@ def doctor_photo(request, pk):
         raise Http404 from exc
 
 
+@never_cache
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def doctor_slots(request, pk):
+    facility = get_object_or_404(Facility, pk=settings.PATIENT_PORTAL_FACILITY_ID)
+    profile = get_object_or_404(
+        public_profiles(facility).select_related("assignment__clinichours__department"), pk=pk,
+    )
+    hours = public_hours(profile, facility)
+    today = timezone.localdate(timezone=IST)
+    return Response({
+        "first_day": today.isoformat(),
+        "last_day": (today + timedelta(days=WINDOW - 1)).isoformat(),
+        "starts_at": [at.isoformat() for at in openings(hours)] if hours and not hours.staff_only else [],
+    })
+
+
 class VisitRequest(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     phone = serializers.RegexField(r"^\+?[0-9]{7,15}$")
     department = serializers.IntegerField(required=False, min_value=1)
     doctor = serializers.IntegerField(required=False, min_value=1)
     preferred = serializers.DateTimeField(required=False)
+    slot = serializers.DateTimeField(required=False)
     mode = serializers.ChoiceField(choices=["clinic", "video"], default="clinic")
     specialty = serializers.CharField(max_length=150, required=False)
 
     def validate(self, data):
+        if "slot" in data:
+            if (data["mode"] != "clinic" or not data.get("doctor") or not data.get("department")
+                    or "preferred" in data):
+                raise serializers.ValidationError({"slot": "A clinic slot requires a listed doctor and department."})
+            data["preferred"] = data["slot"]
         if data["mode"] == "clinic" and "preferred" not in data:
             raise serializers.ValidationError({"preferred": "Choose a visit time."})
         if data["mode"] == "video" and data.get("department"):
@@ -88,6 +120,27 @@ class VisitRequest(serializers.Serializer):
 class VisitThrottle(PatientLoginThrottle):
     scope = "visit_request"
     rate = "20/min"
+
+
+class CallbackRequest(serializers.Serializer):
+    name = serializers.CharField(max_length=150)
+    phone = serializers.RegexField(r"^[0-9]{10}$")
+
+
+class CallbackThrottle(VisitThrottle):
+    scope = "reception_callback"
+    rate = "5/min"
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([CallbackThrottle])
+@csrf_protect
+def reception_callback(request):
+    facility = get_object_or_404(Facility, pk=settings.PATIENT_PORTAL_FACILITY_ID)
+    data = clean(CallbackRequest, request.data)
+    return website_enquiry(facility, data, ["Reception callback · Non-urgent"], "reception.callback_requested")
 
 
 @never_cache
@@ -104,9 +157,8 @@ def appointments(request):
             row = {"id": profile.pk, "display_name": profile.display_name, "specialty": profile.specialty,
                    "subspecialty": profile.subspecialty, "credentials": profile.credentials,
                    "experience_years": profile.experience_years, "has_photo": bool(profile.photo), "demo": profile.demo}
-            hours = getattr(profile.assignment, "clinichours", None)
-            if (hours and hours.department.facility_id == facility.pk
-                    and hours.department.name in settings.PUBLIC_DEPARTMENTS):
+            hours = public_hours(profile, facility)
+            if hours:
                 row["department"] = hours.department_id
                 if not hours.staff_only:
                     row["next_opening"] = next(iter(openings(hours)), None)
@@ -132,8 +184,15 @@ def appointments(request):
         notes.append(get_object_or_404(Department, pk=data["department"], facility=facility,
                                       name__in=settings.PUBLIC_DEPARTMENTS).name)
     if data.get("doctor"):
-        notes.append(get_object_or_404(profiles, pk=data["doctor"]).display_name)
+        profile = get_object_or_404(profiles.select_related("assignment"), pk=data["doctor"])
+        notes.append(profile.display_name)
     action = "video_consult.requested" if video else "appointment.requested"
+    if "slot" in data:
+        with transaction.atomic():
+            Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
+            if not allowed(facility, profile.assignment.user_id, data["department"], data["slot"], patient=True):
+                return conflict("That slot is no longer available. Choose another time.")
+            return website_enquiry(facility, data, notes, action)
     return website_enquiry(facility, data, notes, action)
 
 

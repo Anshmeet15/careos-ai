@@ -125,7 +125,7 @@ export function VideoConsultation({ departments }: { departments: { name: string
           <div><h3>{d.display_name}</h3><b>{d.specialty}</b>
             <p>{[d.credentials, d.experience_years != null && d.experience_years + " years of experience"].filter(Boolean).join(" · ")}</p>
             {d.subspecialty && <p>{d.subspecialty}</p>}
-            {d.demo && <small>Fictional demo profile</small>}
+            {d.demo && <small>Illustrative profile</small>}
           </div>
           <button className="hs-btn" onClick={() => start(d)}>Request consultation</button>
         </article>)}

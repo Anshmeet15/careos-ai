@@ -1,3 +1,5 @@
+import { staffDisplayName } from "./displayNames";
+import { CareOSMark } from "./branding";
 import { useEffect, useState } from "react";
 import { post, useResource } from "./live";
 import { AppointmentDateFields, clinicDate, Data, Form, scheduledAt, type Props } from "./workflow";
@@ -21,7 +23,7 @@ const time = (value: string) => new Date(value).toLocaleString("en-IN", { timeZo
 
 function StaffOptions({ staff }: { staff: Staff[] }) {
   return <><option value="">Select staff member</option>{staff.map((row) =>
-    <option key={row.user_id} value={row.user_id}>{row.user__username}</option>)}</>;
+    <option key={row.user_id} value={row.user_id}>{staffDisplayName(row.user__username)}</option>)}</>;
 }
 
 export function Housekeeping({ scope, revision, refresh }: Props) {
@@ -108,31 +110,6 @@ export function Handover({ scope, departments, revision, refresh }: Props) {
   </>}</Data>;
 }
 
-export function StationLauncher({scope, departments, page}: Props) {
-  const [url, setUrl] = useState("");
-  const mode = page === "opd-display" ? "display" : "kiosk";
-  return <section className="panel">
-    <h2>{mode === "display" ? "Start a waiting-room display" : "Start patient self-check-in"}</h2>
-    <p>Open the 12-hour station link in a separate browser profile on the shared device.</p>
-    {mode === "kiosk" && <p>Issue a QR code or booking reference from Appointments. At the kiosk, patients also enter their date of birth.</p>}
-    <Form label="Create station link" submit={async (form) => {
-      const result = await post<{ station: string }>(scope + "opd/station/", {mode, ...Object.fromEntries(form)});
-      const [, organization, , facility] = scope.split("/");
-      setUrl(`?station=${mode}&organization=${organization}&facility=${facility}#${result.station}`);
-      return "Station link created.";
-    }}>
-      {mode === "display" && <>
-        <label>Queue<select name="department" required><option value="">Select department</option>
-          {departments.map(({id, name}) => <option key={id} value={id}>{name}</option>)}</select></label>
-        <label>Room or counter label<input name="room" maxLength={60} /></label>
-      </>}
-    </Form>
-    {url && <div className="row-actions"><a className="action primary" href={url} target="_blank" rel="noreferrer">Open station</a>
-      <label>Station link<input aria-label="Station link" readOnly value={new URL(url, location.href).href}
-        onFocus={(event) => event.currentTarget.select()} /></label></div>}
-  </section>;
-}
-
 export function PublicStation({ params }: { params: URLSearchParams }) {
   const mode = params.get("station");
   const organization = params.get("organization");
@@ -164,13 +141,13 @@ export function PublicStation({ params }: { params: URLSearchParams }) {
   }, [mode, path, station]);
   return <main className={mode === "display" ? "opd-tv" : "kiosk-screen"}>
     {mode === "display" ? <>
-      <h1>{display?.queue ?? "Waiting-room display"}</h1>
+      <h1 className="station-heading"><CareOSMark onDark />{display?.queue ?? "Waiting-room display"}</h1>
       {error ? <p role="alert">{error}</p> : !display ? <p>Loading queue…</p> : !display.tokens.length ? <p>No active tokens.</p> :
         <div className="opd-token-grid">{display.tokens.map((row) => <article key={row.token}>
           <strong>{row.token}</strong><span>{row.room}</span><small>{row.status}</small>
         </article>)}</div>}
     </> : <section className="panel">
-      <h1>Patient self-check-in</h1>
+      <h1 className="station-heading"><CareOSMark />Patient self-check-in</h1>
       {token ? <><p>Your OPD token</p><strong className="kiosk-token" role="status">{token.token}</strong>
         <p>{token.queue}</p><button className="action primary" onClick={() => setToken(undefined)}>Done</button></> :
         <Form label="Check in" submit={async (form) => {

@@ -1,3 +1,4 @@
+import { staffDisplayName } from "./displayNames";
 import { useState } from "react";
 import { Drawer } from "./frontDesk";
 import { post, useResource } from "./live";
@@ -5,6 +6,7 @@ import { clinicDate, Data, Form, type Props } from "./workflow";
 
 export type Enquiry = {
   id: number; name: string; phone: string; source: string; assignee_id: number; assignee: string;
+  requested?: { doctor: number; department: number; at: string } | null; patient_id?: number;
   due_date: string; notes: string; outcome: string; completed_at: string | null; appointment_id: number | null;
 };
 type Staff = { id: number; username: string };
@@ -32,14 +34,27 @@ export function Enquiries({ scope, revision, refresh, open }: Props) {
     <Data state={rows}>{(records) => records.length ? <div className="clinic-table-wrap" tabIndex={0} role="region" aria-label="Enquiry results">
       <table className="desk-table"><thead><tr>{["Patient or caller", "Source", "Owner", "Due date", "Outcome", "Actions"]
         .map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-        <tbody>{records.map((row) => <tr key={row.id}>
-          <td><strong>{row.name}</strong><small>{row.phone}</small></td><td>{sources[row.source]}</td>
+        <tbody>{records.map((row) => <tr key={row.id} data-enquiry-id={row.id}>
+          <td><strong>{row.name}</strong><small>{row.phone}</small>{row.requested && <small>Requested · {new Date(row.requested.at).toLocaleString("en-IN", {timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short"})} IST</small>}</td><td>{sources[row.source]}</td>
           <td>{row.assignee}</td><td>{row.due_date}</td><td>{row.outcome || "—"}</td>
           <td><div className="row-actions">
             {!row.completed_at && <>
               <button className="action" onClick={() => edit(row)}>Edit enquiry</button>
-              <button className="action" onClick={() => open("patients", `enquiry-${row.id}`)}>Register patient</button>
-              <button className="action" onClick={() => open("appointments", `enquiry-${row.id}`)}>Book existing patient</button>
+              {row.requested && row.patient_id ? <><Form label="Confirm requested appointment" submit={async () => {
+                await post(scope + "appointments/", {
+                  enquiry: row.id, patient: row.patient_id, department: row.requested?.department,
+                  doctor: row.requested?.doctor, scheduled_at: row.requested?.at,
+                });
+                refresh();
+                setNotice("Appointment confirmed and OPD token assigned.");
+                return "";
+              }} />
+              <button className="action" onClick={() => open("appointments", `patient-${row.patient_id}-enquiry-${row.id}`)}>
+                Choose another slot
+              </button></> : <>
+                <button className="action" onClick={() => open("patients", `enquiry-${row.id}`)}>Register patient</button>
+                <button className="action" onClick={() => open("appointments", `enquiry-${row.id}`)}>Book existing patient</button>
+              </>}
             </>}
             {!!row.appointment_id && <span>V-{row.appointment_id}</span>}
           </div></td>
@@ -61,7 +76,7 @@ export function Enquiries({ scope, revision, refresh, open }: Props) {
         </>}
         <label>Assign to<select name="assignee_id" defaultValue={current?.assignee_id ?? ""} required>
           <option value="">Select reception staff</option>
-          {people.map((person) => <option key={person.id} value={person.id}>{person.username}</option>)}
+          {people.map((person) => <option key={person.id} value={person.id}>{staffDisplayName(person.username)}</option>)}
         </select></label>
         <label>Due date (IST)<input name="due_date" type="date" required defaultValue={current?.due_date ?? clinicDate()} /></label>
         <label>Call notes<textarea name="notes" maxLength={2000} defaultValue={current?.notes} /></label>

@@ -164,6 +164,50 @@ class LabRequestTests(TestCase):
         doctor.save()
         self.assertEqual(guest.get(url).json(), [])
 
+    def test_website_slots_follow_public_hours_and_recheck_before_request(self):
+        from datetime import datetime, time
+
+        from .availability import IST
+        from .models import ClinicHours, Department, DoctorProfile, Enquiry, Visit
+
+        department = Department.objects.create(facility=self.facility, name="Cardiology")
+        other = Department.objects.create(facility=self.facility, name="Pediatrics")
+        self.enterContext(self.settings(PUBLIC_DEPARTMENTS=[department.name, other.name]))
+        doctor = get_user_model().objects.create_user(username="synthetic-slot-doctor")
+        assignment = grant_role(user=doctor, facility=self.facility, role=RoleAssignment.Role.DOCTOR)
+        profile = DoctorProfile.objects.create(assignment=assignment, display_name="Synthetic doctor", demo=True)
+        tomorrow = timezone.localdate(timezone=IST) + timedelta(days=1)
+        closed = tomorrow + timedelta(days=1)
+        rule = ClinicHours.objects.create(
+            assignment=assignment, department=department, location="Private room", minutes=30,
+            weekly=["09:00-10:30"] * 7, exceptions={closed.isoformat(): ""},
+        )
+        guest = APIClient(enforce_csrf_checks=True)
+        token = guest.get("/api/v1/auth/session/").json()["csrfToken"]
+        url = f"/api/v1/hospital/doctors/{profile.pk}/slots/"
+        times = [datetime.combine(tomorrow, time(hour, minute), IST) for hour, minute in [(9, 0), (9, 30), (10, 0)]]
+        data = dict(name="Synthetic Guest", phone="9000000001", doctor=profile.pk, department=department.pk)
+        result = guest.get(url).json()
+        self.assertNotIn("Private room", str(result))
+        self.assertFalse(any(start.startswith(closed.isoformat()) for start in result["starts_at"]))
+        self.assertEqual([start for start in result["starts_at"] if start.startswith(tomorrow.isoformat())],
+                         [at.isoformat() for at in times])
+        Visit.objects.create(patient=self.user.patientportalaccount.patient, department=department,
+                             doctor=doctor, scheduled_at=times[0])
+        self.assertNotIn(times[0].isoformat(), guest.get(url).json()["starts_at"])
+        booking = "/api/v1/hospital/appointments/"
+        for changes in ({"slot": times[0].isoformat()}, {"slot": times[2].isoformat(), "department": other.pk}):
+            self.assertEqual(guest.post(booking, {**data, **changes}, HTTP_X_CSRFTOKEN=token).status_code, 409)
+        response = guest.post(booking, {**data, "slot": times[1].isoformat()}, HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertIn("09:30 IST", Enquiry.objects.get(pk=response.json()["id"]).notes)
+        self.assertEqual(Visit.objects.filter(doctor=doctor).count(), 1)
+        rule.staff_only = True
+        rule.save(update_fields=["staff_only"])
+        self.assertEqual(guest.get(url).json()["starts_at"], [])
+        with self.settings(PUBLIC_DEPARTMENTS=[]):
+            self.assertEqual(guest.get(url).json()["starts_at"], [])
+
     def test_video_request(self):
         from .models import Department, Enquiry
         url = "/api/v1/hospital/appointments/"

@@ -1,3 +1,4 @@
+import { patientDisplayName, staffDisplayName } from "./displayNames";
 import { useState } from "react";
 import { Drawer } from "./frontDesk";
 import { post, useResource } from "./live";
@@ -17,7 +18,7 @@ type Review = { id: number; patient: string; visit: number; risk: string; reason
 
 function Owner({ staff, initial }: { staff: Staff[]; initial?: number | null }) {
   return <label>Owner<select name="owner" required defaultValue={initial ?? ""}><option value="">Select staff</option>
-    {staff.map((person) => <option key={person.id} value={person.id}>{person.username}</option>)}
+    {staff.map((person) => <option key={person.id} value={person.id}>{staffDisplayName(person.username)}</option>)}
   </select></label>;
 }
 
@@ -44,7 +45,7 @@ export function Referrals({ scope, revision, refresh }: Props) {
         </li>)}</ul>}</Data>
       </section>
       <section className="panel"><h2>New referral</h2><PatientSearch scope={scope} chosen={choose} />
-        {patient && <p>{patient.name} · P-{patient.id}</p>}
+        {patient && <p>{patientDisplayName(patient.name)} · P-{patient.id}</p>}
         <Data state={owners}>{(staff) => <Form label="Create referral" disabled={!patient || !contacts.value?.length}
           submit={async (data) => {
             await post(root, { ...Object.fromEntries(data), patient: patient?.id }); refresh(); return "Referral saved.";
@@ -60,12 +61,12 @@ export function Referrals({ scope, revision, refresh }: Props) {
     <section className="panel"><h2>Referral worklist</h2>
       <Data state={referrals}>{(rows) => rows.length ? <div className="clinic-table-wrap"><table className="desk-table">
         <thead><tr>{["Patient", "Source or destination", "Owner", "Progress", "Next action", "Actions"].map((label) => <th key={label}>{label}</th>)}</tr></thead>
-        <tbody>{rows.map((row) => <tr key={row.id}><td>{row.patient}</td><td>{row.contact} · {row.direction}</td>
+        <tbody>{rows.map((row) => <tr key={row.id}><td>{patientDisplayName(row.patient)}</td><td>{row.contact} · {row.direction}</td>
           <td>{row.owner_name}</td><td>{row.status}</td><td>{row.next_action}</td>
           <td><button className="action" onClick={() => edit(row)}>Manage referral</button></td></tr>)}</tbody>
       </table></div> : <p>No referrals yet.</p>}</Data>
     </section>
-    {editing && <Drawer title={`Referral · ${editing.patient}`} close={() => edit(undefined)}>
+    {editing && <Drawer title={`Referral · ${patientDisplayName(editing.patient)}`} close={() => edit(undefined)}>
       <Data state={owners}>{(staff) => <Form label="Save referral progress" submit={async (data) => {
         const values = Object.fromEntries(data);
         await post(root + `${editing.id}/`, { ...values, appointment: values.appointment || null });
@@ -103,21 +104,21 @@ export function PatientFeedback({ scope, revision, refresh }: Props) {
       }}>
         <label>Completed visit<select name="visit" required><option value="">Select visit</option>
           {visits.value?.filter((row) => row.status === "complete").map((row) =>
-            <option key={row.id} value={row.id}>V-{row.id} · {row.patient}</option>)}
+            <option key={row.id} value={row.id}>V-{row.id} · {patientDisplayName(row.patient)}</option>)}
         </select></label>
         <SurveyFields />
       </Form>
     </section>
     <section className="panel workflow-settings"><h2>Feedback and complaints</h2>
       <Data state={results}>{(rows) => rows.length ? <ol className="timeline">{rows.map((row) => <li key={row.id}>
-        <strong>{row.patient} · V-{row.visit}</strong><span>Satisfaction {row.satisfaction}/5 · Recommendation {row.recommendation}/10</span>
+        <strong>{patientDisplayName(row.patient)} · V-{row.visit}</strong><span>Satisfaction {row.satisfaction}/5 · Recommendation {row.recommendation}/10</span>
         {row.complaint && <><p>{row.complaint}</p>
           <p>{row.resolved_at ? `Resolved · ${row.resolution}` : row.owner ? "Assigned" : "Unassigned"}</p>
           {!row.resolved_at && <button className="action" onClick={() => edit(row)}>Manage complaint</button>}
         </>}
       </li>)}</ol> : <p>No feedback recorded.</p>}</Data>
     </section>
-    {editing && <Drawer title={`Complaint · ${editing.patient}`} close={() => edit(undefined)}>
+    {editing && <Drawer title={`Complaint · ${patientDisplayName(editing.patient)}`} close={() => edit(undefined)}>
       <Data state={staff}>{(people) => <Form label="Save complaint" submit={async (data) => {
         await post(path + `${editing.id}/resolve/`, Object.fromEntries(data)); edit(undefined); refresh(); return "";
       }}>
@@ -141,7 +142,7 @@ export function CareReviewDesk({ scope, revision, refresh }: Props) {
         await post(path, Object.fromEntries(data)); refresh(); return "Review assigned.";
       }}>
         <label>Source visit<select name="visit" required><option value="">Select visit</option>
-          {visits.value?.map((row) => <option key={row.id} value={row.id}>V-{row.id} · {row.patient}</option>)}
+          {visits.value?.map((row) => <option key={row.id} value={row.id}>V-{row.id} · {patientDisplayName(row.patient)}</option>)}
         </select></label>
         <label>Risk level<select name="risk"><option value="routine">Routine</option>
           <option value="elevated">Elevated</option><option value="high">High</option></select></label>
@@ -151,7 +152,7 @@ export function CareReviewDesk({ scope, revision, refresh }: Props) {
     </section>
     <section className="panel workflow-settings"><h2>Care-team review worklist</h2>
       <Data state={reviews}>{(rows) => rows.length ? <ol className="timeline">{rows.map((row) => <li key={row.id}>
-        <strong>{row.patient} · V-{row.visit} · {row.risk}</strong><span>Owner {row.owner}</span><p>{row.reason}</p>
+        <strong>{patientDisplayName(row.patient)} · V-{row.visit} · {row.risk}</strong><span>Owner {row.owner}</span><p>{row.reason}</p>
         {row.reviewed_at ? <p>Reviewed</p> : <Form label="Mark reviewed" submit={async () => {
           await post(path + `${row.id}/complete/`, {}); refresh(); return "Review completed.";
         }} />}

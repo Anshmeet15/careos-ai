@@ -1,3 +1,4 @@
+import { patientDisplayName, staffDisplayName } from "./displayNames";
 ﻿import { useState } from "react";
 import { post, useResource } from "./live";
 import { Data, Form } from "./workflow";
@@ -23,7 +24,7 @@ function AdmissionList({ rows, manage }: { rows: Admission[]; manage?: (id: numb
     <thead><tr><th scope="col">Patient</th><th scope="col">Visit</th><th scope="col">Bed</th>
       <th scope="col">{manage ? "Admitted" : "Discharged"}</th>{manage && <th scope="col">Action</th>}</tr></thead>
     <tbody>{rows.map((row) => <tr key={row.id}>
-      <td>{row.patient}</td><td>V-{row.visit}</td><td>{row.ward} · {row.bed_label}</td>
+      <td>{patientDisplayName(row.patient)}</td><td>V-{row.visit}</td><td>{row.ward} · {row.bed_label}</td>
       <td>{new Date(row.discharged_at ?? row.admitted_at).toLocaleString()}</td>
       {manage && <td><button type="button" className="action" onClick={() => manage(row.id)}>Manage</button></td>}
     </tr>)}</tbody>
@@ -48,7 +49,7 @@ function DischargeChecklist({ path, revision, refresh }: { path: string; revisio
         }}>
           <label>Owner<select name="owner" defaultValue={task.owner ?? ""} required>
             <option value="">Choose staff</option>
-            {staff.map((user) => <option key={user.user_id} value={user.user_id}>{user.user__username}</option>)}
+            {staff.map((user) => <option key={user.user_id} value={user.user_id}>{staffDisplayName(user.user__username)}</option>)}
           </select></label>
           <label>Status<select name="complete" defaultValue={String(!!task.completed_at)}>
             <option value="false">Pending</option><option value="true">Complete</option>
@@ -60,7 +61,7 @@ function DischargeChecklist({ path, revision, refresh }: { path: string; revisio
   </section>;
 }
 
-export function Inpatient({ scope, intent, openHousekeeping }: { scope: string; intent?: string; openHousekeeping?: () => void }) {
+export function Inpatient({ scope, intent }: { scope: string; intent?: string }) {
   const root = scope + "inpatient/";
   const [filter, filterBeds] = useState(intent ?? "all");
   const [revision, update] = useState(0);
@@ -73,7 +74,6 @@ export function Inpatient({ scope, intent, openHousekeeping }: { scope: string; 
   const available = beds.value?.filter((bed) => !bed.occupied && !bed.needs_cleaning) ?? [];
   const current = admissions.value?.active.find((row) => row.id === selected);
   return <>
-    {openHousekeeping && <button className="action" onClick={openHousekeeping}>Bed turnover and housekeeping</button>}
     <button type="button" className="action" onClick={refresh}>Refresh beds and admissions</button>
     {notice && <p role="status">{notice}</p>}
     <div className="clinic-columns">
@@ -112,7 +112,7 @@ export function Inpatient({ scope, intent, openHousekeeping }: { scope: string; 
           }}>
             <label>Checked-in visit<select name="visit" required>
               <option value="">Choose a visit</option>
-              {rows.map((visit) => <option value={visit.id} key={visit.id}>V-{visit.id} · {visit.patient__name}</option>)}
+              {rows.map((visit) => <option value={visit.id} key={visit.id}>V-{visit.id} · {patientDisplayName(visit.patient__name)}</option>)}
             </select></label>
             <BedOptions beds={available} />
           </Form>
@@ -123,7 +123,7 @@ export function Inpatient({ scope, intent, openHousekeeping }: { scope: string; 
       <h2>Active admissions</h2>
       <Data state={admissions}>{(result) => <AdmissionList rows={result.active} manage={manage} />}</Data>
       {current && <div key={current.id}>
-        <h3>Manage {current.patient} · V-{current.visit}</h3>
+        <h3>Manage {patientDisplayName(current.patient)} · V-{current.visit}</h3>
         <p>Current bed: {current.ward} · {current.bed_label}</p>
         <Form label="Transfer bed" reset disabled={!available.length} submit={async (data) => {
           await post(root + `admissions/${current.id}/change/`, { action: "transfer", bed: data.get("bed"), version: current.version });

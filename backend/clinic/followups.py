@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from .access import facility_scope
 from .front_desk import CLINIC_TIME
-from .models import FollowUp, Patient, RoleAssignment
+from .models import Facility, FollowUp, Patient, RoleAssignment
 from .workflow import clean, conflict, event
 
 Role = RoleAssignment.Role
@@ -31,7 +31,7 @@ def present(row):
     return {
         "id": row.pk, "patient_id": row.patient_id, "patient": row.patient.name,
         "assignee": row.assignee.get_username(), "due_date": row.due_date,
-        "reason": row.reason, "outcome": row.outcome, "completed_at": row.completed_at,
+        "visit": row.visit_id, "reason": row.reason, "outcome": row.outcome, "completed_at": row.completed_at,
     }
 
 
@@ -98,4 +98,35 @@ def complete(request, organization_id, facility_id, followup_id):
     row.completed_at = timezone.now()
     row.save(update_fields=["outcome", "completed_at"])
     event(request, facility, "followup.completed", row)
+    return Response(present(row))
+
+
+class ReminderChange(serializers.Serializer):
+    due_date = serializers.DateField(required=False)
+
+
+@never_cache
+@api_view(["POST"])
+@transaction.atomic
+def reminder_change(request, organization_id, facility_id, followup_id):
+    facility, roles = facility_scope(request.user, organization_id, facility_id,
+                                     allowed_roles={Role.RECEPTION, Role.DOCTOR})
+    Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
+    rows = FollowUp.objects.select_for_update(of=("self",)).filter(patient__facility=facility, visit__isnull=False)
+    if Role.RECEPTION not in roles:
+        rows = rows.filter(visit__doctor=request.user)
+    row = get_object_or_404(rows, pk=followup_id)
+    if row.completed_at:
+        return conflict("This follow-up is already closed.")
+    data = clean(ReminderChange, request.data)
+    if "due_date" not in data:
+        row.completed_at, row.outcome = timezone.now(), "Reminder cancelled."
+        row.save(update_fields=["completed_at", "outcome"])
+        event(request, facility, "followup.cancelled", row)
+    else:
+        if data["due_date"] < timezone.localdate(timezone=CLINIC_TIME):
+            raise ValidationError({"due_date": "Choose today or a later date."})
+        row.due_date = data["due_date"]
+        row.save(update_fields=["due_date"])
+        event(request, facility, "followup.rescheduled", row)
     return Response(present(row))

@@ -1,7 +1,7 @@
-import { International, Purchasing } from "./supportOperations";
-import { Consent, Equipment, Transport } from "./clinicalOperations";
+import { patientDisplayName, staffDisplayName } from "./displayNames";
+import { OPDAutomation } from "./smartOpd";
+import { CareOSLogo } from "./branding";
 import { QRCode } from "./qrCode";
-import { Handover, Housekeeping, StationLauncher } from "./operations";
 import { DoctorDirectory } from "./doctorDirectory";
 import { Campaigns, Communications } from "./communications";
 import { CareReviewDesk, PatientFeedback, Referrals } from "./engagement";
@@ -16,12 +16,16 @@ import { HospitalProfileEditor } from "./hospitalProfile";
 import { FollowUps } from "./followups";
 import { Documents } from "./documents";
 
-export type ClinicPage = "purchasing" | "international" | "equipment" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review";
-export type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string; walk_in: boolean; checked_in_at: string | null };
+export type ClinicPage = "opd-automation" | "our-doctors" | "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review";
+export type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string; token?: string; walk_in: boolean; checked_in_at: string | null };
 export type Patient = { id: number; name: string; birth_date: string; phone?: string };
 type Department = { id: number; name: string };
 type Doctor = { user_id: number; user__username: string; doctorprofile__display_name?: string | null };
-type Note = { text: string; version: number; signed_at: string | null };
+type Note = { text: string; version: number; signed_at: string | null;
+  diagnosis: string; follow_up_requested: boolean; follow_up_on: string | null;
+  prescriptions: { pk: number; medicine__name: string; quantity: number; instructions: string }[];
+  prescription_review: string };
+
 type Item = { description: string; amount: string };
 type Bill = { number: string; receipt: string; patient: string; items: Item[]; total: string; issued_at: string };
 type Summary = { queue: Visit[] | null };
@@ -132,7 +136,7 @@ function VisitTable({ rows, select, queue = false }: { rows: Visit[]; select?: (
       .map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{rows.map((visit) => <tr key={visit.id}>
       <td><span className="token">V-{visit.id}</span></td>
-      <td><strong>{visit.patient}</strong><small>P-{visit.patient_id}</small></td>
+      <td><strong>{patientDisplayName(visit.patient)}</strong><small>P-{visit.patient_id}</small></td>
       <td>{visit.doctor}<small>{visit.department}</small></td>
       <td><VisitStatus value={visit.status} /></td>
       {!queue && <><td>{appointmentDate.format(new Date(visit.scheduled_at))} · {appointmentTime.format(new Date(visit.scheduled_at))}</td><td>
@@ -183,7 +187,7 @@ export function PatientSearch({ scope, chosen }: { scope: string; chosen?: (pati
       setRecords(await post<Patient[]>(scope + "patient-search/", Object.fromEntries(data))); return "";
     }}><Field name="query" label="Name, patient number or phone" /></Form>
     {records && (!records.length ? <p role="status">No patients found.</p> : <ul className="search-records">
-      {records.map((record) => <li key={record.id}><strong>{record.name}</strong> · P-{record.id}
+      {records.map((record) => <li key={record.id}><strong>{patientDisplayName(record.name)}</strong> · P-{record.id}
         {chosen && <button className="action" type="button" onClick={() => chosen(record)}>Select patient</button>}</li>)}
     </ul>)}
   </>;
@@ -233,9 +237,10 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
   const visits = useResource<Visit[]>(intent === "today" ? null : scope + "appointments/" +
     (focused ? "?visit="+focused : days ? `?from=${encodeURIComponent(date)}&days=${days}` : ""), revision + scheduleRevision);
   const doctorId = /^doctor-(\d+)$/.exec(intent ?? "")?.[1];
-  const patientIntent = /^patient-(\d+)(?:-enquiry-(\d+))?$/.exec(intent ?? "");
+  const patientIntent = /^patient-(\d+)(?:-(enquiry|followup)-(\d+))?$/.exec(intent ?? "");
   const patientId = patientIntent?.[1];
-  const enquiryId = patientIntent?.[2] ?? /^enquiry-(\d+)$/.exec(intent ?? "")?.[1];
+  const enquiryId = (patientIntent?.[2] === "enquiry" ? patientIntent[3] : undefined) ?? /^enquiry-(\d+)$/.exec(intent ?? "")?.[1];
+  const followupId = patientIntent?.[2] === "followup" ? patientIntent[3] : undefined;
   const enquiry = useResource<Enquiry>(enquiryId ? scope + `enquiries/${enquiryId}/` : null, revision);
   const walkIn = intent === "walk-in";
   const arrivalTime = useState(() => new Date().toISOString())[0];
@@ -278,7 +283,7 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
       <label>Filter by doctor<select value={doctorFilter} onChange={(event) => setDoctorFilter(event.target.value)}>
         <option value="">All doctors</option>
         {doctors.value?.map((doctor) => <option key={doctor.user_id} value={doctor.doctorprofile__display_name || doctor.user__username}>
-          {doctor.doctorprofile__display_name || doctor.user__username}
+          {doctor.doctorprofile__display_name || staffDisplayName(doctor.user__username)}
         </option>)}
       </select></label>
     </div>
@@ -313,13 +318,13 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
       <section className="panel"><h2 ref={booking} tabIndex={-1}>{walkIn ? "Check in walk-in" : "Book appointment"}</h2>
         {enquiry.value && <p>Enquiry · {enquiry.value.name}</p>}
         {enquiry.error && <p role="alert" className="live-error">{enquiry.error}</p>}
-        <p>{patient ? `${patient.name} · P-${patient.id}` : "Select a patient to book."}</p>
+        <p>{patient ? `${patientDisplayName(patient.name)} · P-${patient.id}` : "Select a patient to book."}</p>
         {preselected.error && <p role="alert" className="live-error">{preselected.error}</p>}
         <Data state={doctors}>{(staff) => <Form label={walkIn ? "Check in walk-in" : "Book appointment"}
           disabled={!patient || !staff.length || !departments.length || Boolean(enquiryId && (!enquiry.value || enquiry.value.completed_at))} submit={async (data) => {
             await post(scope + "appointments/", {
               patient: patient?.id, department: data.get("department"), doctor: data.get("doctor"), scheduled_at: walkIn ? arrivalTime : scheduledAt(data),
-              walk_in: walkIn, enquiry: enquiryId,
+              walk_in: walkIn, enquiry: enquiryId, followup: followupId,
             }); refresh(); return walkIn ? "Walk-in checked in." : "Appointment booked.";
           }}>
           <Choices label="Department" name="department" options={departments.map(({ id, name }) => [id, name])} />
@@ -339,7 +344,8 @@ function AppointmentDesk({ scope, departments, intent, open, revision, refresh, 
       <header className="manage-header">
         <div>
           <h2 id="manage-appointment-title" tabIndex={-1} ref={manageHeading}>Manage V-{managed.id}</h2>
-          <p>{managed.patient} · {status[managed.status]}</p>
+          {managed.token && <p>OPD token {managed.token}</p>}
+          <p>{patientDisplayName(managed.patient)} · {status[managed.status]}</p>
         </div>
         <button type="button" className="action" onClick={() => manageDialog.current?.close()}>Close</button>
       </header>
@@ -392,17 +398,30 @@ function Encounter({ scope, visit, page, refresh, setDirty }: {
     const value = saved ?? record;
     if (page === "review" || value.signed_at) return <>
       <pre className="clinical-note">{value.text}</pre>
+      {value.diagnosis && <p>Diagnosis · {value.diagnosis}</p>}
+      {value.follow_up_requested && <p>Follow-up · {value.follow_up_on || "Default clinic interval"}</p>}
+      {!!value.prescriptions.length && <ul aria-label="Prescription for review">
+        {value.prescriptions.map(item => <li key={item.pk}>{item.medicine__name} · {item.quantity} · {item.instructions}</li>)}
+      </ul>}
       {value.signed_at ? <p role="status">Signed {new Date(value.signed_at).toLocaleString()}</p> :
         <Form label="Sign note" disabled={!value.version} submit={async () => {
-          setSaved(await post<Note>(path + "sign/", { version: value.version })); refresh(); return "Note signed.";
+          setSaved(await post<Note>(path + "sign/", { version: value.version, prescription_review: value.prescription_review })); refresh(); return "Encounter signed.";
         }} />}
     </>;
     return <Form label="Save draft" submit={async (data) => {
-      setSaved(await post<Note>(path + "note/", { text: data.get("text"), version: value.version }));
+      setSaved(await post<Note>(path + "note/", { text: data.get("text"), version: value.version,
+        diagnosis: data.get("diagnosis"), follow_up_requested: data.has("follow_up_requested") || Boolean(data.get("follow_up_on")),
+        follow_up_on: data.get("follow_up_on") || null }));
       setDirty(false); refresh(); return "Draft saved.";
     }}>
       <label>Encounter notes<textarea key={value.version} name="text" required maxLength={20000} defaultValue={value.text}
         onChange={(event) => setDirty(event.target.value !== value.text)} /></label>
+      <label>Diagnosis (if documented)<input name="diagnosis" maxLength={500} defaultValue={value.diagnosis}
+        onChange={() => setDirty(true)} /></label>
+      <label className="check-control"><input type="checkbox" name="follow_up_requested" defaultChecked={value.follow_up_requested}
+        onChange={() => setDirty(true)} /> Recommend a follow-up using the clinic default interval</label>
+      <label>Specific follow-up date (optional)<input type="date" name="follow_up_on" defaultValue={value.follow_up_on ?? ""}
+        onChange={() => setDirty(true)} /></label>
     </Form>;
   }}</Data>;
 }
@@ -422,7 +441,8 @@ function Billing({ scope, visit }: { scope: string; visit: Visit }) {
     if (data.has_invoice) return <p role="status">Open the existing account in Invoices and payments below.</p>;
     if (bill) return <>
       <article className="receipt">
-        <h2>Bill {bill.number}</h2><p>{bill.patient}</p>
+        <CareOSLogo />
+        <h2>Bill {bill.number}</h2><p>{patientDisplayName(bill.patient)}</p>
         <table><thead><tr><th scope="col">Item</th><th scope="col">Amount</th></tr></thead>
           <tbody>{bill.items.map((item, index) => <tr key={index}><td>{item.description}</td><td>{item.amount}</td></tr>)}</tbody>
           <tfoot><tr><th scope="row">Total</th><td>{bill.total}</td></tr></tfoot>
@@ -464,7 +484,7 @@ function VisitDesk({ scope, revision, page, intent, leave, setDirty, refresh }: 
     if (!rows.length) return <p role="status">No visits available for this role.</p>;
     return <>
       <Choices name="visit" label="Visit" value={visitId} change={(value) => { if (leave()) setVisit(value); }}
-        options={rows.map((entry) => [entry.id, `V-${entry.id} · ${entry.patient} · ${status[entry.status]}`])} />
+        options={rows.map((entry) => [entry.id, `V-${entry.id} · ${patientDisplayName(entry.patient)} · ${status[entry.status]}`])} />
       {visit && page === "billing" && (visit.status === "complete"
         ? <Billing key={visit.id} scope={scope} visit={visit} />
         : <p role="status" className="live-error">{visit.status === "cancelled"
@@ -473,22 +493,14 @@ function VisitDesk({ scope, revision, page, intent, leave, setDirty, refresh }: 
       {visit && page !== "billing" &&
         <Encounter key={`note-${visit.id}`} scope={scope} page={page} visit={visit} refresh={refresh} setDirty={setDirty} />}
       {visit && page === "doctor" && ["consultation", "complete"].includes(visit.status) &&
-        <><Publisher key={visit.id} path={scope+"appointments/"+visit.id+"/publish/"}/><Prescribe key={`rx-${visit.id}`} scope={scope} visit={visit.id} refresh={refresh} /></>}
+        <><Publisher key={visit.id} path={scope+"appointments/"+visit.id+"/publish/"}/>{visit.status === "consultation" && <Prescribe key={`rx-${visit.id}`} scope={scope} visit={visit.id} refresh={refresh} />}</>}
     </>;
   }}</Data></section>;
 }
 
 export function ClinicFlow(props: Props) {
   switch (props.page) {
-    case "purchasing": return <Purchasing {...props} />;
-    case "international": return <International {...props} />;
-    case "equipment": return <Equipment {...props} />;
-    case "consent": return <Consent {...props} />;
-    case "transport": return <Transport {...props} />;
-    case "kiosk":
-    case "opd-display": return <StationLauncher {...props} />;
-    case "handover": return <Handover {...props} />;
-    case "housekeeping": return <Housekeeping {...props} />;
+    case "opd-automation": return <OPDAutomation {...props} />;
     case "our-doctors": return <DoctorDirectory {...props} />;
     case "dashboard": return <Shift {...props} />;
     case "queue": return <Queue {...props} />;

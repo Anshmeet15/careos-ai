@@ -372,6 +372,7 @@ class PortalAccess(models.Model):
     digest = models.CharField(max_length=128, blank=True)
     expires = models.DateTimeField(null=True)
     reminders = models.BooleanField(default=True)
+    whatsapp_phone = models.CharField(max_length=18, blank=True)
     correction = models.BooleanField(default=False)
 
 
@@ -442,3 +443,10 @@ class PortalRequest(models.Model):
     enquiry = models.OneToOneField(Enquiry, on_delete=models.PROTECT)
     doctor = models.ForeignKey(RoleAssignment, null=True, on_delete=models.PROTECT)
     message = models.CharField(max_length=600)
+    preferred_at = models.DateTimeField(null=True)
+    request_key = models.UUIDField(unique=True, null=True)
+    origin_visit = models.ForeignKey(Visit, null=True, on_delete=models.PROTECT, related_name="+")
+
+
+# Register the OPD automation models.
+from .smart_models import OPDSession, OPDToken, PatientNotification, ReleasedPrescription  # noqa: E402, F401

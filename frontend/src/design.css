@@ -33,7 +33,7 @@
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
-/* Layout breakpoints: compact 640px, tablet 900px, full navigation 1280px. */
+/* Layout breakpoints: compact 640px, tablet 900px, full navigation 1440px. */
 body {
   background: var(--sky);
   color: var(--text);
@@ -51,7 +51,7 @@ body
   :is(.hs, .pc, .live-shell, .entry)
   :is(input, select, textarea):focus-visible,
 body :is(.hs, .pc, .live-shell, .entry) :focus-visible {
-  outline: 3px solid #1d4ed8;
+  outline: 3px solid var(--focus-ring, #1d4ed8);
   outline-offset: 3px;
 }
 body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
@@ -61,7 +61,35 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
     box-shadow var(--speed),
     color var(--speed);
 }
+:is(.hs, .pc, .entry) {
+  --navy: #112d47;
+  --deep: #0b2238;
+  --blue: #155d98;
+  --aqua: #d8efff;
+  --primary: var(--blue);
+  --primary-dark: #114876;
+  --sky: #eef6fc;
+  --blue-tint: #e0f0fc;
+  --line: #d5e4ef;
+  --muted: #465e71;
+  --text: #18354e;
+  --teal: var(--primary);
+  --border: var(--line);
+  --control-line: #8298ae;
+  --on-dark: #edf7ff;
+  --on-dark-border: color-mix(in srgb, var(--aqua) 48%, transparent);
+  --backdrop: color-mix(in srgb, var(--deep) 65%, transparent);
+  --focus-ring: var(--primary);
+  --section-gradient: linear-gradient(120deg, var(--sky), var(--blue-tint));
+  --card-shadow: 0 2px 4px #112d4709, 0 14px 34px -20px #112d4746;
+  --lift: 0 16px 40px #112d4722;
+}
+:is(.hs, .pc, .entry) ::selection {
+  background: var(--aqua);
+  color: var(--deep);
+}
 .hs {
+  --large-radius: 16px;
   --ink: var(--navy);
   background: white;
   font-size: 16px;
@@ -73,11 +101,14 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   width: min(90%, var(--content));
 }
 .hs .hs-info {
-  background: var(--deep);
+  background: var(--sky);
+  color: var(--navy);
+}
+.hs .hs-info a {
+  color: var(--primary-dark);
 }
 .hs header {
-  background: #fffffffa;
-  backdrop-filter: blur(16px);
+  background: white;
   border-bottom: 1px solid var(--line);
   transition: box-shadow var(--speed);
   z-index: 40;
@@ -99,23 +130,11 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .hs .hs-brand b {
   color: inherit;
 }
-.hs header .hs-brand span {
-  color: var(--primary);
-}
+.hs header .hs-brand span,
 .hs header .hs-brand b {
-  color: var(--navy);
+  color: inherit;
 }
 .hs .hs-brand em {
-  display: none;
-}
-.hs .hs-brand svg {
-  width: 38px;
-  height: 38px;
-}
-.hs .hs-brand rect {
-  fill: var(--teal);
-}
-.hs .hs-brand circle {
   display: none;
 }
 .hs header nav {
@@ -125,14 +144,15 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .hs header .hs-menu,
 .hs header nav a:first-child {
   font: 550 14px/1.4 var(--body-font);
-  color: var(--deep);
+  color: var(--navy);
   text-decoration: none;
   white-space: nowrap;
 }
 .hs header nav a:hover,
 .hs header nav a[aria-current="page"] {
-  color: var(--primary);
+  color: var(--primary-dark);
   text-decoration: underline;
+  text-decoration-color: var(--primary);
   text-decoration-thickness: 2px;
   text-underline-offset: 9px;
 }
@@ -142,7 +162,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   color: white;
   font-weight: 650;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 8px;
   min-height: 48px;
   padding: 12px 20px;
   line-height: 1.3;
@@ -152,20 +172,36 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   min-height: 42px;
   padding: 10px 15px;
 }
-.hs .hs-account .hs-btn:last-child {
-  background: var(--navy);
-}
-.hs .hs-account .hs-patient-login,
 .hs .hs-outline {
   background: white;
-  border-color: #c5d8ff;
+  border-color: var(--line);
   color: var(--primary-dark);
 }
-.hs .hs-btn:hover,
-.hs .hs-account .hs-btn:hover {
+.hs .hs-btn:hover {
   background: var(--deep);
   color: white;
   box-shadow: var(--card-shadow);
+}
+.hs .hs-account .quick-link {
+  background: var(--primary);
+  color: white;
+}
+.hs .hs-account .hs-btn:not(.quick-link) {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--navy);
+}
+.hs .hs-account .quick-link:hover {
+  background: var(--primary-dark);
+}
+.hs .hs-account .hs-btn:not(.quick-link):hover {
+  background: var(--sky);
+}
+.hs header :focus-visible {
+  outline-color: var(--primary);
+}
+.hs .care-hero :focus-visible {
+  outline-color: var(--aqua);
 }
 .hs header .hs-menu {
   font-size: 23px;
@@ -173,7 +209,97 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .hs .hs-account {
   margin-left: 0;
 }
-@media (min-width: 1280px) {
+.hs header .emergency-help-button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #b42329;
+  color: white;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.hs header .emergency-help-button:hover,
+.hs .emergency-help .emergency-call:hover {
+  background: #921c22;
+}
+.hs .emergency-help {
+  width: min(92vw, 440px);
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--large-radius);
+  color: var(--navy);
+  background: white;
+  box-shadow: var(--lift);
+}
+.emergency-help::backdrop {
+  background: var(--backdrop);
+}
+.emergency-help-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hs .emergency-help-heading button {
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--sky);
+  font-size: 24px;
+}
+.hs .emergency-help > a {
+  display: block;
+  margin-top: 12px;
+}
+.hs .emergency-help .emergency-call {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #b42329;
+  color: white;
+}
+.hs .emergency-help :focus-visible {
+  outline-color: var(--primary);
+}
+.emergency-help form,
+.emergency-help label {
+  display: grid;
+  gap: 8px;
+}
+.emergency-help form {
+  gap: 12px;
+}
+.emergency-help input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+}
+.hs .emergency-help [role="alert"] {
+  color: #921c22;
+}
+@media (max-width: 600px) {
+  .hs header .hs-bar {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .hs header .hs-account {
+    order: 3;
+    width: 100%;
+  }
+  .hs header .hs-account .hs-btn {
+    flex: 1;
+  }
+  .hs header .emergency-help-button {
+    margin-inline-start: auto;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 1440px) {
   .hs header nav {
     display: flex;
   }
@@ -181,7 +307,15 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
     display: none;
   }
 }
-@media (max-width: 1279px) {
+@media (max-width: 1439px) {
+  .hs header nav:not(.expanded) {
+    display: none;
+  }
+  .hs header .hs-menu {
+    display: block;
+    width: 44px;
+    height: 44px;
+  }
   .hs header .hs-account {
     margin-left: auto;
   }
@@ -197,78 +331,62 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   }
 }
 .care-hero {
+  --hero-gold: #ffe28a;
+  --hero-orange: #ffad71;
   position: relative;
   isolation: isolate;
-  background: #0b1b3f;
-  padding: clamp(72px, 7vw, 124px) 0 116px;
+  display: grid;
+  align-items: center;
+  min-height: max(560px, calc(100svh - 80px));
+  background: var(--deep);
 }
-.care-hero video,
-.care-hero .film-still,
-.care-hero:after {
+.hero-media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.hero-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 95%, transparent), color-mix(in srgb, var(--deep) 72%, transparent) 42%, transparent 78%);
+}
+.hero-media video,
+.hero-media .film-still {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 40%;
-  z-index: -2;
+  object-position: 58% center;
 }
-.care-hero .film-still {
-  z-index: -3;
+.hero-media video {
+  opacity: 0;
+  transition: opacity 250ms ease;
 }
-.care-hero:after {
-  content: "";
-  z-index: -1;
-  background:
-    linear-gradient(
-      90deg,
-      #080f29f7 0%,
-      #102965dc 30%,
-      #10296552 67%,
-      #10296528
-    ),
-    linear-gradient(0deg, #10296585, transparent 45%);
-}
-.hs .film-control {
-  position: absolute;
-  right: 4%;
-  top: 28px;
-  border: 1px solid #ffffff80;
-  border-radius: 50%;
-  background: #080f2999;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  color: white;
-  padding: 0;
-  cursor: pointer;
-}
-.hs .film-control:hover {
-  background: var(--primary);
+.hero-media video.is-playing {
+  opacity: 1;
 }
 .hero-layout {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 32px;
+  width: min(90%, var(--content));
+  margin-inline: auto;
+  padding-block: clamp(56px, 6vw, 100px);
 }
-.hs .care-hero .eyebrow,
-.hs .care-hero .trust-line span:first-letter {
-  color: #ffb183;
+.hs .care-hero .eyebrow {
+  color: var(--hero-gold);
 }
-.hs .care-hero .trust-line,
 .hs .care-hero p {
-  color: #e2edf6;
+  color: var(--on-dark);
 }
 .hs .care-hero .hs-btn {
-  background: var(--orange);
-  color: #080f29;
+  background: var(--aqua);
+  color: var(--deep);
 }
 .hs .care-hero .hs-outline {
   color: white;
-  background: #0b1b3f66;
-  border: 1px solid #ffffff80;
+  background: var(--backdrop);
+  border: 1px solid var(--on-dark-border);
 }
 .hs .care-hero .hs-btn:hover {
   background: white;
@@ -276,35 +394,30 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 }
 .hero-visual {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  margin-top: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  max-width: 500px;
 }
 .hs .hero-visual a {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  background: #fffffff2;
-  border-radius: 16px;
-  color: var(--primary);
-  box-shadow: var(--lift);
+  gap: 10px;
+  padding: 12px;
+  background: var(--navy);
+  border: 1px solid var(--on-dark-border);
+  border-radius: 10px;
+  color: var(--on-dark);
 }
-@media (max-width: 900px) {
-  .hero-layout {
-    display: block;
+@media (max-width: 960px) {
+  .hero-media::after {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 94%, transparent), var(--backdrop));
+  }
+  .hero-media :is(video, .film-still) {
+    object-position: 67% center;
   }
   .care-hero .hero-visual {
     display: none;
-  }
-  .care-hero:after {
-    background:
-      linear-gradient(90deg, #080f29ed, #10296580),
-      linear-gradient(0deg, #080f29aa, transparent);
-  }
-  .care-hero video {
-    object-position: 65% center;
-  }
-  .hs .film-control {
-    top: 14px;
   }
 }
 .eyebrow {
@@ -317,24 +430,33 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   gap: 10px;
   margin-bottom: 12px;
 }
-.eyebrow i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--orange);
-  box-shadow: 0 0 0 5px #ff8b501e;
+.care-hero .eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--hero-gold), var(--hero-orange));
 }
 .hs .hero-intro h1 {
-  color: white;
-  font: 800 clamp(48px, 5.3vw, 80px)/1.07 var(--heading);
-  letter-spacing: -0.06em;
+  color: #fff0bc;
+  font: 800 clamp(48px, 5.25vw, 82px)/1.04 var(--heading);
+  letter-spacing: -0.05em;
 }
 .hs .hero-intro h1 em {
   background: none;
   box-shadow: none;
   padding: 0;
   font-style: normal;
-  color: #ffb183;
+  color: var(--hero-gold);
+}
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  @media (forced-colors: none) {
+    .hs .hero-intro h1 em {
+      background-image: linear-gradient(100deg, var(--hero-gold), var(--hero-orange));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+  }
 }
 .hs .hero-intro p {
   max-width: 520px;
@@ -343,20 +465,8 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   margin: 24px 0 32px;
 }
 .hero-intro .hs-row {
-  gap: 12px;
-}
-.trust-line {
-  margin-top: 24px;
-  display: flex;
-  gap: 20px;
   flex-wrap: wrap;
-  color: #37586a;
-  font-size: 14px;
-  font-weight: 500;
-}
-.trust-line span:first-letter {
-  color: var(--primary);
-  font-weight: 800;
+  gap: 12px;
 }
 .hero-visual a:hover {
   transform: translateY(-4px);
@@ -364,16 +474,20 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .hero-visual a span {
   display: grid;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--on-dark);
   font-weight: 450;
 }
 .hero-visual a strong {
   font-size: 15px;
-  color: var(--navy);
+  color: white;
   font-weight: 700;
 }
-.hero-visual svg,
-.visit-guide svg,
+.hero-visual svg {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  color: var(--aqua);
+}
 .visit-panel aside > svg {
   padding: 10px;
   width: 46px;
@@ -382,13 +496,183 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   background: var(--blue-tint);
   color: var(--primary);
 }
+.hospital-about {
+  background: var(--sky);
+}
+.hs .hospital-about-inner {
+  display: grid;
+  gap: clamp(32px, 5vw, 76px);
+  padding-block: clamp(44px, 6vw, 94px);
+}
+.hospital-about-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.9fr);
+  align-items: start;
+  gap: clamp(24px, 5vw, 72px);
+}
+.hs .hospital-about-intro #hospital-about-title {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 0;
+  font-size: clamp(36px, 4.3vw, 62px);
+  font-weight: 450;
+  line-height: 1.06;
+}
+.hospital-about-intro .careos-mark {
+  width: clamp(52px, 5vw, 76px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.hospital-about-intro h2 em {
+  font-weight: 800;
+}
+.hospital-about-copy > p {
+  margin: 0;
+  font-size: clamp(16px, 1.5vw, 21px);
+  line-height: 1.65;
+}
+.hospital-about-copy > p + p {
+  margin-top: 14px;
+}
+.hospital-about-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: clamp(18px, 4vw, 52px);
+  margin: 0;
+}
+.hospital-about-metrics > div {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 12px;
+  min-width: 0;
+}
+.hospital-about-metrics > div::before {
+  content: "";
+  grid-row: 2;
+  height: 1px;
+  background: linear-gradient(90deg, var(--primary) 75%, var(--line) 75%);
+}
+.hospital-about-metrics dd {
+  grid-row: 1;
+  margin: 0;
+  color: var(--navy);
+  font: 750 clamp(34px, 5vw, 66px)/1.05 var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+.hospital-about-metrics dt {
+  grid-row: 3;
+  color: var(--muted);
+  font-size: clamp(15px, 1.4vw, 19px);
+}
+@media (max-width: 720px) {
+  .hospital-about-intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hospital-about-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.hospital-motion {
+  --motion-gap: 16px;
+  container-type: inline-size;
+  overflow: clip;
+}
+.hospital-motion-track {
+  display: flex;
+  width: max-content;
+}
+.hospital-motion-track.is-looping {
+  animation: hospital-flow var(--motion-duration) linear infinite;
+}
+.hospital-motion:hover .hospital-motion-track {
+  animation-play-state: paused;
+}
+.hospital-motion-group {
+  display: flex;
+  gap: var(--motion-gap);
+  min-width: 100cqw;
+  padding-inline-end: var(--motion-gap);
+}
+@keyframes hospital-flow {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.hospital-motion:is(:focus-visible, :has(:focus-visible)) {
+  overflow-x: auto;
+}
+.hospital-motion:is(:focus-visible, :has(:focus-visible)) .hospital-motion-track {
+  animation: none;
+}
+.hospital-motion:is(:focus-visible, :has(:focus-visible)) .hospital-motion-repeat {
+  display: none;
+}
+.hospital-gallery .hospital-motion {
+  border: 5px solid white;
+  border-radius: var(--large-radius);
+  background: var(--sky);
+  box-shadow: var(--lift);
+}
+.hospital-gallery img {
+  display: block;
+  flex: none;
+  width: clamp(210px, 42cqw, 460px);
+  aspect-ratio: 3 / 2;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.hospital-gallery figcaption {
+  margin-top: 10px;
+}
+.hs .doctor-banner {
+  padding-block: clamp(36px, 5vw, 72px);
+  margin-bottom: clamp(36px, 5vw, 64px);
+  background:
+    radial-gradient(ellipse at 80% 8%, var(--primary-dark), transparent 68%),
+    var(--navy);
+}
+.hs .doctor-banner h2 {
+  color: white;
+  font-size: clamp(32px, 4vw, 56px);
+}
+.hs .doctor-banner .care-heading .hs-btn {
+  background: white;
+  color: var(--navy);
+}
+.hs .doctor-banner .care-heading .hs-btn:hover {
+  background: var(--blue-tint);
+}
+.hs .doctor-banner :focus-visible {
+  outline-color: var(--aqua);
+}
+.hs .doctor-banner .hospital-motion {
+  --motion-gap: 20px;
+}
+.hs .doctor-banner .hospital-motion-group > article {
+  flex: 1 0 clamp(220px, 26cqw, 295px);
+}
+.hs .doctor-banner article:only-child {
+  max-width: 420px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hospital-motion {
+    overflow-x: auto;
+  }
+  .hospital-motion-repeat {
+    display: none;
+  }
+}
 .hs .quick-care {
   display: grid;
   grid-template-columns: 1fr 2.5fr;
   align-items: center;
   gap: var(--gap);
   position: relative;
-  margin: -56px auto 36px;
+  margin: 0 auto 36px;
   padding: 24px 32px;
   box-shadow: var(--lift);
   border: 1px solid var(--line);
@@ -462,7 +746,6 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
     .care-heading,
     .medical-directory,
     .doctor-detail,
-    .visit-guide,
     .hs-card,
     .visit-flow
   )
@@ -477,14 +760,14 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 }
 .hs .care-cards a,
 .specialists article,
-.hs .hs-card,
-.visit-guide article {
+.doctor-banner article,
+.hs .hs-card {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
   box-shadow: var(--card-shadow);
   background: white;
-  border-radius: 20px;
+  border-radius: var(--large-radius);
   overflow: hidden;
   min-width: 0;
   padding: 0 0 24px;
@@ -494,16 +777,19 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   box-shadow: var(--lift);
   transform: translateY(-4px);
 }
-.hs .care-cards .care-photo {
+.hs .care-cards .service-photo {
+  display: block;
+  width: 100%;
   aspect-ratio: 1.75;
+  object-fit: cover;
 }
 .hs .care-cards h3,
-.specialists h3 {
+:is(.specialists, .doctor-banner) h3 {
   font: 700 20px/1.3 var(--heading);
   margin: 20px 20px 6px;
 }
 .hs .care-cards p,
-.specialists p {
+:is(.specialists, .doctor-banner) p {
   margin: 0 20px;
   font-size: 15px;
   line-height: 1.55;
@@ -511,15 +797,34 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .hs .medical-directory {
   min-height: 0;
 }
-.hs .home-services + .medical-directory {
-  border-top: 1px solid var(--line);
-}
 .specialists article {
   transition:
     transform var(--speed),
     box-shadow var(--speed);
 }
-.specialists article > a img,
+.hs .booking-doctor {
+  display: grid;
+  text-align: start;
+  color: var(--navy);
+}
+.hs .booking-doctor:focus-visible {
+  outline-offset: -3px;
+}
+.booking-doctor strong {
+  font: 700 20px/1.3 var(--heading);
+  margin: 20px 20px 6px;
+}
+.booking-doctor > span:not(.portrait-empty) {
+  color: var(--primary);
+  font-size: 14px;
+  margin: 0 20px 8px;
+}
+.hs .booking-directory-count {
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+:is(.specialists, .doctor-banner) article > a img,
+.booking-doctor img,
 .portrait-empty {
   display: grid;
   place-items: center;
@@ -533,16 +838,15 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   width: 56px;
   height: 56px;
 }
-.specialists article > span,
-.specialists article > small {
+:is(.specialists, .doctor-banner) article > :is(span, small) {
   margin: 6px 20px 0;
   color: var(--muted);
   font-size: 14px;
 }
-.specialists article > small {
+:is(.specialists, .doctor-banner) article > small {
   margin-bottom: 16px;
 }
-.specialists article > div {
+:is(.specialists, .doctor-banner) article > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -553,13 +857,12 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   border-top: 1px solid var(--line);
   font-size: 14px;
 }
-.specialists article .hs-btn {
+:is(.specialists, .doctor-banner) article .hs-btn {
   font-size: 14px;
   padding: 8px 14px;
   min-height: 40px;
 }
-.care-filters,
-.visit-guide {
+.care-filters {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
@@ -576,7 +879,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   font: 450 16px var(--body-font);
   color: var(--text);
   padding: 12px;
-  border: 1px solid #cbdce4;
+  border: 1px solid var(--control-line);
   min-width: 0;
   width: 100%;
   background: white;
@@ -605,34 +908,194 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   font-size: 22px;
   margin: 16px 0;
 }
-.hs :is(.doctor-detail, .department-overview, .visit-guide, .hs-card) p {
+.hs :is(.doctor-detail, .department-overview, .hs-card) p {
   margin: 12px 0 20px;
 }
 .hs :is(.department-overview, .doctor-detail) h1 {
   margin-top: 16px;
 }
-.hs .hs-card,
-.visit-guide article {
+.hs .hs-card {
   padding: 28px;
   align-items: flex-start;
 }
 .hs .hs-card .hs-btn {
   margin-top: 16px;
 }
+.department-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 32px;
+  padding: clamp(24px, 4vw, 54px);
+  margin-bottom: 24px;
+  border-radius: var(--large-radius);
+  background:
+    linear-gradient(100deg, var(--navy) 25%, color-mix(in srgb, var(--navy) 92%, transparent) 60%, var(--backdrop)),
+    url("./hospital-photos/hospital-building.webp") right 36% / cover;
+}
+.hs .department-banner h2 {
+  color: white;
+  margin: 0;
+}
+.hs .department-banner p {
+  color: var(--on-dark);
+  margin: 8px 0 0;
+}
+.department-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.hs .department-grid .hs-card {
+  padding: 0;
+  gap: 0;
+}
+.department-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.department-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  padding: clamp(16px, 1.6vw, 24px);
+}
+.department-card-body h3 {
+  font-size: clamp(17px, 1.5vw, 22px);
+  margin: 0 0 16px;
+}
+.hs .department-card-body p {
+  margin: 0 0 16px;
+  padding: 0;
+}
+.department-card-actions {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+  margin-top: auto;
+  font-size: 14px;
+}
+.hs .department-card-actions .hs-btn {
+  width: 100%;
+  margin: 0;
+  padding-inline: 10px;
+}
+@media (min-width: 600px) {
+  .department-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  .department-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .hs .hs-tint,
 .hs .lab-page {
   background: var(--sky);
 }
 .visit-guide {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  margin-bottom: 56px;
+  display: grid;
+  gap: clamp(16px, 2.1vw, 30px);
+  padding-block: clamp(32px, 5vw, 72px);
+}
+@media (min-width: 800px) {
+  .visit-guide:has(.visit-facilities):has(.visit-experience) {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+}
+.visit-guide article {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--large-radius);
+  box-shadow: var(--card-shadow);
 }
 .hs .visit-guide h2 {
-  font-size: 24px;
-  margin: 20px 0 0;
+  margin: 0;
+  font-size: clamp(25px, 2.5vw, 36px);
 }
-.visit-guide article:nth-child(2) {
+.visit-facilities {
+  display: flex;
+  align-items: flex-end;
+  isolation: isolate;
+  position: relative;
+  min-height: clamp(330px, 36vw, 450px);
+  color: white;
+  background: var(--navy);
+}
+.visit-facilities > img,
+.visit-facilities::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.visit-facilities > img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: 62% 35%;
+}
+.visit-facilities::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(0deg, var(--deep) 4%, color-mix(in srgb, var(--deep) 92%, transparent) 35%, transparent 88%);
+}
+.visit-facilities-content,
+.visit-experience {
+  padding: clamp(22px, 3.3vw, 46px);
+}
+.hs .visit-facilities h2 {
+  color: white;
+}
+.visit-facilities strong {
+  display: block;
+  margin-top: 8px;
+}
+.hs .visit-facilities p {
+  color: var(--on-dark);
+  margin: 4px 0 22px;
+}
+.visit-experience {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  background: linear-gradient(145deg, white, var(--sky));
+}
+.visit-experience-steps {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  margin: 12px 0 24px;
+  list-style: none;
+}
+.visit-experience-steps li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.visit-experience-steps svg {
+  display: block;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 10px;
   background: var(--blue-tint);
+  color: var(--primary);
+}
+.hs .visit-experience-steps p {
+  font-size: 14px;
+  margin: 1px 0 0;
+}
+.visit-experience > a {
+  margin-top: auto;
 }
 .hs #portal-faq details {
   background: white;
@@ -641,23 +1104,85 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   border-radius: 14px;
   margin-bottom: 12px;
 }
-.hs #portal-contact {
-  background: var(--navy);
-  color: white;
-  padding: 32px;
+.hs #portal-contact > h2 {
+  margin-bottom: 24px;
+}
+.hospital-location-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--sky);
+  border: 1px solid var(--line);
   border-radius: var(--large-radius);
 }
-.hs #portal-contact :is(h2, h3, p) {
-  color: white;
+.hospital-location-media {
+  position: relative;
+  min-height: clamp(260px, 31vw, 420px);
+  background: var(--blue-tint);
 }
-.hs #portal-contact a {
-  color: #ffb183;
+.hospital-location-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hospital-location-media .hospital-location-map {
+  object-fit: contain;
+}
+.hs .hospital-map-credit {
+  position: absolute;
+  inset: auto 0 0 auto;
+  padding: 2px 8px;
+  background: white;
+  color: var(--primary);
+  font-size: 12px;
+}
+.hospital-location-details {
+  align-self: center;
+  padding: clamp(24px, 4vw, 56px);
+}
+.hs .hospital-location-details h3 {
+  margin: 0 0 14px;
+  font-size: clamp(23px, 3vw, 38px);
+}
+.hospital-location-details address {
+  color: var(--muted);
+  font-style: normal;
+  white-space: pre-line;
+}
+.hospital-location-details p {
+  margin-top: 10px;
+}
+.hs .hospital-location-preview {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.hospital-location-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.hospital-location-actions:not(:empty) {
+  margin-top: 20px;
+}
+@media (max-width: 720px) {
+  .hospital-location-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hospital-location-media {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
 }
 .hs footer {
   background: var(--navy);
   padding-block: 24px;
 }
 .hs footer .hs-brand {
+  align-self: flex-start;
   color: white;
 }
 .hs .visit-flow {
@@ -677,7 +1202,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   margin-top: 24px;
 }
 .visit-panel > aside {
-  background: linear-gradient(155deg, var(--navy), #1e3a8a);
+  background: linear-gradient(155deg, var(--navy), var(--primary-dark));
   padding: 36px;
   color: white;
 }
@@ -687,7 +1212,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   margin: 22px 0 16px;
 }
 .hs .visit-panel aside p {
-  color: #cfddfa;
+  color: var(--on-dark);
   font-size: 15px;
 }
 .visit-panel ol {
@@ -702,7 +1227,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   align-items: center;
   gap: 16px;
   font-weight: 500;
-  color: #d7e5ff;
+  color: var(--on-dark);
 }
 .visit-panel li b {
   display: grid;
@@ -710,7 +1235,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 1px solid #9baed2;
+  border: 1px solid var(--on-dark-border);
   font-size: 14px;
 }
 .visit-panel [aria-current] b,
@@ -735,6 +1260,9 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .visit-panel form h2 {
   margin-top: 12px;
 }
+.visit-step-title {
+  scroll-margin-top: 100px;
+}
 .visit-panel fieldset {
   border: 0;
   margin: 0;
@@ -743,8 +1271,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   gap: 24px;
   min-width: 0;
 }
-.visit-panel .visit-controls,
-.hs .visit-review {
+.visit-panel .visit-controls {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -756,17 +1283,39 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .visit-controls .hs-btn {
   margin-left: auto;
 }
-.hs .visit-review {
+.visit-slot-label {
   font-size: 14px;
-  text-align: left;
-  padding: 8px;
-  border-bottom: 1px solid var(--line);
-  color: var(--primary);
+  font-weight: 650;
 }
-.visit-review strong {
-  display: block;
-  color: var(--navy);
-  font-size: 16px;
+.visit-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+  gap: 8px;
+}
+.hs .visit-slots button {
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  background: var(--sky);
+}
+.hs .visit-slots button:hover {
+  border-color: var(--primary);
+}
+.hs .visit-slots button[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+.visit-summary {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--sky);
+}
+.visit-summary span {
+  color: var(--muted);
 }
 .hs .visit-panel [role="alert"] {
   color: #a2283b;
@@ -794,26 +1343,15 @@ body .entry {
   border-radius: var(--large-radius);
   font-family: var(--body-font);
 }
-.entry .entry-admin i,
-.entry .entry-admin .entry-demo,
-.entry .entry-top h1 svg {
-  background: var(--blue-tint);
-  color: var(--primary-dark);
-  border-color: #c4d7ff;
-}
-.entry .entry-admin .entry-demo :is(button, b, code) {
-  color: var(--primary-dark);
-}
 .entry .entry-admin .entry-submit {
   background: var(--primary);
   border-radius: 12px;
 }
-.entry .entry-admin input {
-  border-color: #ccdbe1;
+.entry .entry-admin .entry-submit:hover {
+  background: var(--primary-dark);
 }
-.hs .vc-hero,
-.hs .surgery-hero {
-  background: linear-gradient(120deg, #eff5ff, #e1ebff);
+.entry .entry-admin input {
+  border-color: var(--control-line);
 }
 .hs :is(.vc-page, .surgery-page, .lab-shop) :is(h1, h2, h3) {
   color: var(--navy);
@@ -824,7 +1362,7 @@ body .entry {
 .hs .lab-shop :is(button, a) {
   color: var(--primary-dark);
   background: var(--blue-tint);
-  border-color: #cddfff;
+  border-color: var(--line);
 }
 .hs .lab-shop button:is([aria-pressed="true"], .lab-primary),
 .hs :is(.surgery-page, .vc-page) .hs-btn {
@@ -832,7 +1370,7 @@ body .entry {
   color: white;
 }
 .hs :is(.surgery-page, .vc-page, .lab-shop) :is(input, textarea, select) {
-  border: 1px solid #cbdce4;
+  border: 1px solid var(--control-line);
   border-radius: 12px;
   padding: 12px;
   font-size: 16px;
@@ -840,7 +1378,17 @@ body .entry {
   background: white;
 }
 .hs .lab-page .website-service {
+  --portal-ink: var(--navy);
+  --portal-muted: var(--muted);
   min-height: 65vh;
+  background: transparent;
+}
+.hs .website-service .portal-tool-icon {
+  background: var(--sky);
+  color: var(--primary-dark);
+}
+.hs .website-service :focus-visible {
+  outline-color: var(--focus-ring);
 }
 .hs .lab-page .service-title {
   padding: 24px;
@@ -873,15 +1421,11 @@ body .entry {
 }
 .pc header > a b {
   color: var(--muted);
-  border-left: 1px solid #cedde4;
+  border-left: 1px solid var(--line);
   padding-left: 16px;
   margin-left: 8px;
   font: 550 14px var(--body-font);
   letter-spacing: 0;
-}
-.pc header > a svg {
-  color: white;
-  background: var(--teal);
 }
 .pc header button,
 .pc .pc-tools button {
@@ -962,7 +1506,7 @@ body .entry {
   border: 0;
   background: none;
   font: 550 14px var(--body-font);
-  color: #435970;
+  color: var(--muted);
   padding: 12px;
   width: 100%;
   margin: 0 0 4px;
@@ -1021,7 +1565,7 @@ body .entry {
 }
 .pc .pc-overview .next-visit {
   padding: 28px;
-  background: linear-gradient(127deg, var(--navy), #1e3a8a);
+  background: linear-gradient(127deg, var(--navy), var(--primary-dark));
   color: white;
   border: 0;
   margin: 0;
@@ -1030,7 +1574,7 @@ body .entry {
 .pc .next-visit > svg {
   width: 28px;
   height: 28px;
-  color: #ffad7c;
+  color: var(--aqua);
 }
 .pc .next-visit > h2 {
   color: white;
@@ -1099,7 +1643,7 @@ body .entry {
 }
 .pc main button[aria-pressed="false"] {
   color: var(--deep);
-  border-color: #cfdee5;
+  border-color: var(--line);
 }
 .pc main :is(label, summary) {
   font-size: 15px;
@@ -1206,7 +1750,7 @@ body .live-shell .live-topbar {
 .live-shell .workspace .crm-dashboard-banner {
   background:
     linear-gradient(95deg, #0b1b3f, #1e3a8ae8 47%, #1e3a8a4f),
-    url("./crm-art/hospital-exterior.webp") center 53% / cover;
+    url("./hospital-photos/hospital-building.webp") center 53% / cover;
   border-radius: 20px;
   padding: 32px;
   min-height: 144px;
@@ -1310,9 +1854,6 @@ body
   .pc .pc-quick {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .hero-intro .hs-row {
-    flex-wrap: wrap;
-  }
   .hs .hero-intro .hs-btn {
     padding: 12px 14px;
     font-size: 14px;
@@ -1378,7 +1919,7 @@ body
     font-size: 21px;
     gap: 6px;
   }
-  .hs header .hs-brand svg {
+  .hs header .hs-brand img {
     width: 30px;
     height: 30px;
   }
@@ -1390,6 +1931,9 @@ body
   .hs header nav.expanded {
     max-height: 65svh;
     overflow: auto;
+  }
+  .care-hero {
+    min-height: max(520px, calc(100svh - 105px));
   }
   .hero-intro .hs-row {
     display: grid;
@@ -1405,11 +1949,6 @@ body
   }
   .hs .hero-intro p {
     margin: 16px 0 24px;
-  }
-  .trust-line {
-    font-size: 13px;
-    gap: 8px 14px;
-    margin-top: 16px;
   }
   .hs .quick-care {
     padding: 20px;
@@ -1453,12 +1992,11 @@ body
     align-content: center;
     padding: 0;
   }
-  .hs .care-cards .care-photo {
+  .hs .care-cards .service-photo {
     grid-row: span 2;
     height: 100%;
     aspect-ratio: auto;
-    background-size: cover;
-    background-size: 610% auto;
+    min-height: 0;
   }
   .hs .care-cards h3 {
     font-size: 17px;
@@ -1483,7 +2021,7 @@ body
     margin-top: 0;
   }
   .visit-panel ol {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(3, max-content);
     gap: 4px;
     margin-top: 16px;
   }
@@ -1509,7 +2047,7 @@ body
   .pc header > a {
     font-size: 20px;
   }
-  .pc header > a svg {
+  .pc header > a .careos-mark {
     width: 28px;
     height: 28px;
   }

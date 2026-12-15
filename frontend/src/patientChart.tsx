@@ -1,9 +1,12 @@
+import { patientDisplayName } from "./displayNames";
 import { useEffect, useState } from "react";
 import { auth, post, useResource, type Session } from "./live";
 import { Form, status } from "./workflow";
 import { days, type Doctor, type Entry } from "./chartStaff";
 import { HospitalLanding } from "./hospitalLanding";
 import { AccessDialog } from "./accessDialog";
+import { MyLiveToken } from "./smartOpd";
+import { CareOSMark } from "./branding";
 import { Icon, type IconName } from "./icons";
 import "./patientChart.css";
 
@@ -45,6 +48,7 @@ type Chart = {
     created: string;
     closed: string | null;
     booked: boolean;
+    preferred?: string;
   }[];
   can_request: boolean;
   patient: string;
@@ -52,6 +56,9 @@ type Chart = {
   branch: string;
   phone: string;
   reminders: boolean;
+  whatsapp: boolean;
+  prescriptions: { visit_id: number; released_at: string }[];
+  followup_reminders: { id: number; visit_id: number; due_date: string }[];
   correction: boolean;
   asof: string;
   support: Record<string, string>;
@@ -93,6 +100,7 @@ const sections = [
   "Notifications",
   "Book Appointment",
   "Lab Tests",
+  "Live Queue Status",
 ];
 const icons: IconName[] = [
   "home",
@@ -109,8 +117,9 @@ const icons: IconName[] = [
   "bell",
   "calendar",
   "lab",
+  "people",
 ];
-const order = [0, 12, 3, 7, 13, 2, 4, 11, 1, 5, 6, 8, 9, 10];
+const order = [0, 12, 3, 14, 7, 13, 2, 4, 11, 1, 5, 6, 8, 9, 10];
 const day = (t: string) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(
     new Date(t),
@@ -210,7 +219,7 @@ function Dashboard({
   const [collapsed, collapse] = useState(false),
     [mobile, showMenu] = useState(false),
     [account, showProfile] = useState(false);
-  const [page, go] = useState(0),
+  const [page, go] = useState(() => location.hash === "#book" ? 12 : 0),
     [q, search] = useState(""),
     [from, start] = useState(""),
     [to, end] = useState("");
@@ -490,6 +499,7 @@ function Dashboard({
                   ? "Requested · awaiting confirmation"
                   : "Awaiting reception review"}
           </h3>
+          {r.preferred && <p>Requested time · {when(r.preferred)}</p>}
           <p>{r.message}</p>
         </section>
       ));
@@ -600,7 +610,7 @@ function Dashboard({
           <Icon name="menu" />
         </button>
         <a href="/">
-          <Icon name="doctor" />
+          <CareOSMark />
           CareOS <b>Patient Portal</b>
         </a>
         <button
@@ -622,7 +632,7 @@ function Dashboard({
             onClick={() => showProfile(!account)}
           >
             <b>{c.patient.slice(0, 1)}</b>
-            <span>{c.patient}</span>
+            <span>{patientDisplayName(c.patient)}</span>
             <Icon name="chevron" />
           </button>
           {account && (
@@ -737,13 +747,7 @@ function Dashboard({
           {page === 0 && (
             <>
               {current && stay(current)}
-              {c.queue.map((row) => (
-                <article key={row.id}>
-                  {row.department} · {status[row.status]}{" "}
-                  {row.status === "waiting" &&
-                    " · Queue position " + (row.ahead + 1)}
-                </article>
-              ))}
+              <MyLiveToken />
               <div className="pc-overview">
                 <section className="next-visit">
                   <Icon name="calendar" />
@@ -782,11 +786,17 @@ function Dashboard({
                   ))}
                 </div>
               )}
-              <h2>Follow-ups due</h2>
+              <h2>Follow-up reminders</h2>
+              {c.followup_reminders.map(row => (
+                <article key={row.id}>
+                  <strong>Recommended by {row.due_date}</strong>{" "}
+                  <button onClick={() => choose(visit(row.visit_id).doctor, row.visit_id)}>Request follow-up appointment</button>
+                </article>
+              ))}
               {follow.length ? (
                 follow.map(entry)
               ) : (
-                <p>No published follow-ups due.</p>
+                !c.followup_reminders.length && <p>No published follow-ups due.</p>
               )}
               <h2>Latest records</h2>
               {(c.reports.length > 0 || archives.length > 0) && (
@@ -831,6 +841,11 @@ function Dashboard({
                   {k}
                 </button>
               ))}
+              {med === "Outpatient" && c.prescriptions.length > 0 && <ul>
+                {c.prescriptions.map(rx => <li key={rx.visit_id}>
+                  <a href={`/api/v1/chart/prescriptions/${rx.visit_id}/pdf/`}>Download signed prescription · {when(rx.released_at)}</a>
+                </li>)}
+              </ul>}
               {med === "Outpatient"
                 ? c.medicines.length
                   ? c.medicines.map(rx)
@@ -848,7 +863,7 @@ function Dashboard({
                     Choose another doctor
                   </button>
                   <h2>
-                    {booking.visit ? "Reschedule" : "Book"} · {selected?.name}
+                    {booking.visit ? "Reschedule" : "Request an appointment"} · {selected?.name}
                   </h2>
                   <p>
                     {c.branch} · {selected?.unit} · {selected?.location}
@@ -889,17 +904,17 @@ function Dashboard({
                       )}
                       {slot && selected?.slots.includes(slot) && (
                         <Form
-                          label="Confirm appointment"
+                          label={booking.visit ? "Confirm reschedule" : "Send appointment request"}
                           submit={async () => {
                             try {
-                              await post("chart/booking/", {
+                              await post(booking.visit ? "chart/booking/" : "chart/appointment-requests/", {
                                 ...booking,
                                 key,
-                                action: booking.visit ? "reschedule" : "book",
+                                ...(booking.visit ? { action: "reschedule" } : {}),
                                 scheduled_at: slot,
                               });
                               book(undefined);
-                              return "Confirmed.";
+                              return booking.visit ? "Rescheduled." : "Request sent. Reception will confirm your visit.";
                             } finally {
                               refresh();
                             }
@@ -929,6 +944,7 @@ function Dashboard({
               ) : (
                 <button onClick={() => navigate(9)}>Select doctor</button>
               )}
+              <MyLiveToken />
               {inbox(true)}
               <h2>Upcoming</h2>
               {upcoming.length ? (
@@ -1041,9 +1057,10 @@ function Dashboard({
               {support}
             </>
           )}
+          {page === 14 && <MyLiveToken all />}
           {page === 10 && (
             <article>
-              <h2>{c.patient}</h2>
+              <h2>{patientDisplayName(c.patient)}</h2>
               <p>Phone on record · {c.phone || "Unavailable"}</p>
               {support}
               {callback()}
@@ -1083,6 +1100,12 @@ function Dashboard({
                   return "Preference updated.";
                 }}
               />
+              <Form label={c.whatsapp ? "Turn off WhatsApp alerts" : "Enable WhatsApp alerts"}
+                submit={async () => {
+                  await post("chart/", {field: "whatsapp", value: !c.whatsapp});
+                  refresh();
+                  return "WhatsApp preference updated.";
+                }} />
             </article>
           )}
         </main>

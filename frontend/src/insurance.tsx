@@ -1,3 +1,4 @@
+import { patientDisplayName, staffDisplayName } from "./displayNames";
 ﻿import { useState } from "react";
 import { post, useResource } from "./live";
 import { Data, Form } from "./workflow";
@@ -84,7 +85,7 @@ function ClaimForm({ root, revision, refresh }: { root: string; revision: number
     <Data state={bills}>{(items) => items.length ? <label>Patient bill<select name="bill" value={selected}
       onChange={(event) => select(event.target.value)}>
       <option value="">Choose a bill</option>
-      {items.map((item) => <option key={`${item.kind}-${item.id}`} value={`${item.kind}-${item.id}`}>{item.patient} · V-{item.visit} · {item.kind} · {item.amount}</option>)}
+      {items.map((item) => <option key={`${item.kind}-${item.id}`} value={`${item.kind}-${item.id}`}>{patientDisplayName(item.patient)} · V-{item.visit} · {item.kind} · {item.amount}</option>)}
     </select></label> : <p role="status">No unclaimed bills available.</p>}</Data>
     <Form key={selected} label="Create claim" disabled={!bill || !policies.value?.length}
       submit={async (data) => {
@@ -117,7 +118,7 @@ function ClaimTracking({ root, id, revision, refresh }: { root: string; id: numb
       <label>Missing documents<textarea name="missing_documents" maxLength={500} defaultValue={claim.missing_documents} /></label>
       <label>Document task owner<select name="document_owner" defaultValue={claim.document_owner ?? ""}>
         <option value="">Unassigned</option>
-        {staff.map((person) => <option key={person.user_id} value={person.user_id}>{person.user__username}</option>)}
+        {staff.map((person) => <option key={person.user_id} value={person.user_id}>{staffDisplayName(person.user__username)}</option>)}
       </select></label>
     </Form>
     {claim.settlement_amount ? <p>Settled · {claim.settlement_amount} · {claim.settlement_reference}</p> :
@@ -153,13 +154,13 @@ export function Insurance({ scope, intent }: { scope: string; intent?: string })
       <Data state={claims}>{(rows) => rows.length ? <div className="clinic-table-wrap"><table>
         <thead><tr>{["Patient", "Bill", "Payer", "Amount", "Status", "Action"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id}>
-          <td>{row.patient}<small>V-{row.visit}</small></td><td>{row.bill}</td><td>{row.payer}</td>
+          <td>{patientDisplayName(row.patient)}<small>V-{row.visit}</small></td><td>{row.bill}</td><td>{row.payer}</td>
           <td>{row.amount}</td><td>{labels[row.status]}</td>
           <td><button className="action" type="button" onClick={() => select(row.id)}>View claim</button></td>
         </tr>)}</tbody>
       </table></div> : <p role="status">{pending ? "No pending insurance claims." : "No insurance claims yet."}</p>}</Data>
       {claim && <div key={claim.id}>
-        <h3>{claim.bill} · {claim.patient}</h3>
+        <h3>{claim.bill} · {patientDisplayName(claim.patient)}</h3>
         <p>Status: {labels[claim.status]}</p>
         {claim.reference && <p>Submission reference: {claim.reference}</p>}
         <ClaimTracking root={root} id={claim.id} revision={revision} refresh={refresh} />

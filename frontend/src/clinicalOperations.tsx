@@ -1,3 +1,4 @@
+import { patientDisplayName, staffDisplayName } from "./displayNames";
 import { useState } from "react";
 import { post, useResource } from "./live";
 import { QRCode } from "./qrCode";
@@ -17,7 +18,7 @@ function selectOptions(items: Option[]) {
 function Select({ name, label, items, required = true }: { name: string; label: string; items: Option[]; required?: boolean }) {
   return <label>{label}<select name={name} required={required}><option value="">Select</option>{selectOptions(items)}</select></label>;
 }
-const staffOptions = (rows: Staff[]) => rows.map(({user_id, user__username}) => ({id: user_id, name: user__username}));
+const staffOptions = (rows: Staff[]) => rows.map(({user_id, user__username}) => ({id: user_id, name: staffDisplayName(user__username)}));
 
 type Asset = {id: number; asset_id: string; name: string; department: string; location: string; operational: boolean; service_due: string; overdue: boolean};
 type EquipmentState = {assets: Asset[]; may_manage: boolean};
@@ -115,7 +116,7 @@ export function Theatre({scope, revision, refresh}: Props) {
         refresh(); return "Theatre booked.";
       }}>
         <Select name="theatre" label="Theatre" items={rooms} />
-        <Select name="visit" label="Patient visit" items={visits.map(row => ({id: row.id, name: `V-${row.id} · ${row.patient__name}`}))} />
+        <Select name="visit" label="Patient visit" items={visits.map(row => ({id: row.id, name: `V-${row.id} · ${patientDisplayName(row.patient__name)}`}))} />
         <Select name="surgeon" label="Surgeon" items={staffOptions(staff)} />
         <Select name="anaesthetist" label="Anaesthesia clinician" items={staffOptions(staff)} />
         <label>Equipment (optional)<select name="equipment" multiple>{selectOptions(equipment)}</select></label>
@@ -130,7 +131,7 @@ export function Theatre({scope, revision, refresh}: Props) {
         new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Kolkata", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date(row.starts_at)) === day)
         .map((row) => <li key={row.id}>
           <strong>{row.procedure} · {row.theatre} · {row.status}</strong>
-          <p>{clock(row.starts_at)} → {clock(row.ends_at)}</p><p>{row.patient} · V-{row.visit}</p>
+          <p>{clock(row.starts_at)} → {clock(row.ends_at)}</p><p>{patientDisplayName(row.patient)} · V-{row.visit}</p>
           <p>{row.surgeon} · Anaesthesia: {row.anaesthetist}{row.equipment.length > 0 && ` · ${row.equipment.join(", ")}`}</p>
           <p>Checklist: {row.preop_ready ? "Ready" : "Pending"} · Consent: {row.consent}</p>
           {row.reason && <p>Last change: {row.reason}</p>}
@@ -200,7 +201,7 @@ export function Consent({ scope, roles, revision, refresh }: Props) {
           await post(path, form); refresh(); return "Signed version preserved.";
         }}>
           <label>Patient visit<select value={visit || ""} onChange={(event) => select(Number(event.target.value))} required>
-            <option value="">Select visit</option>{visits.map(row => <option key={row.id} value={row.id}>V-{row.id} · {row.patient__name}</option>)}
+            <option value="">Select visit</option>{visits.map(row => <option key={row.id} value={row.id}>V-{row.id} · {patientDisplayName(row.patient__name)}</option>)}
           </select></label>
           <Select name="procedure" label="Procedure (optional)" required={false} items={procedures.filter(row => row.visit_id === visit)
             .map(row => ({id: row.id, name: row.procedure}))} />
@@ -214,7 +215,7 @@ export function Consent({ scope, roles, revision, refresh }: Props) {
       </section>
       <section className="panel workflow-settings"><h2>Signed and withdrawn records</h2>
         <ol className="timeline">{records.map((row) => <li key={row.id}>
-          <strong>{row.patient} · V-{row.visit} · {row.template} v{row.version} ({row.language})</strong>
+          <strong>{patientDisplayName(row.patient)} · V-{row.visit} · {row.template} v{row.version} ({row.language})</strong>
           <p>{row.signer}{row.relationship && ` · ${row.relationship}`} · {clock(row.signed_at)}</p>
           <a className="action" href={`/api/v1/${path}${row.id}/`}>Download signed evidence</a>
           {row.withdrawn_at ? <p>Withdrawn · {row.withdrawal_reason}</p> : <Form label="Record withdrawal" submit={async (form) => {

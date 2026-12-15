@@ -106,7 +106,7 @@ export function LabTests({ facility, contacts }: {
           <p>{[contacts.address, contacts.opd_hours, contacts.reception_phone].filter(Boolean).join(" · ") || "Request a callback for centre details."}</p>
           {view === "browse" && <button onClick={() => checkout("callback")}>Upload prescription / Request callback</button>}
         </aside>
-        {catalogue.length > 0 && <small>Demo tests and prices · Reception confirms availability, preparation and final charges.</small>}
+        {catalogue.length > 0 && <small>Indicative tests and prices · Reception confirms availability, preparation and final charges.</small>}
         {view === "browse" ? <>
           {catalogue.length ? <>
             <div className="lab-actions">

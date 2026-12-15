@@ -1,3 +1,5 @@
+import { patientDisplayName } from "./displayNames";
+import { CareOSLogo } from "./branding";
 import { useState } from "react";
 import { post, useResource } from "./live";
 import { Data, Form, type Props } from "./workflow";
@@ -33,7 +35,7 @@ function Account({ invoice, path, mayRefund, update }: {
   const [requestId, setRequestId] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join(""));
   const [receipt, setReceipt] = useState<Transaction>();
   return <>
-    <div className="section-header"><h2>{invoice.number} · {invoice.patient}</h2>
+    <div className="section-header"><h2>{invoice.number} · {patientDisplayName(invoice.patient)}</h2>
       <p>{invoice.admission ? `IPD · Admission ${invoice.admission}` : `OPD · V-${invoice.visit}`}</p></div>
     <dl className="report-values">
       {Object.entries({ "Total charges": invoice.total, "Net receipts": invoice.received,
@@ -41,13 +43,15 @@ function Account({ invoice, path, mayRefund, update }: {
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
     {invoice.issued_at ? <article className={receipt ? undefined : "receipt"}>
-      <h3>Invoice {invoice.number}</h3><p>{invoice.patient} · {new Date(invoice.issued_at).toLocaleString()}</p>
+      <CareOSLogo />
+      <h3>Invoice {invoice.number}</h3><p>{patientDisplayName(invoice.patient)} · {new Date(invoice.issued_at).toLocaleString()}</p>
       <ul>{invoice.items.map(({ description, amount }, index) => <li key={index}>{description} · {amount}</li>)}</ul>
       <p>Total {invoice.total} · Outstanding {invoice.balance}</p>
     </article> : <ChargeForm path={path} update={update} />}
     {receipt && <article className="receipt">
+      <CareOSLogo />
       <h3>{receipt.kind === "refund" ? "Refund record" : "Payment receipt"} {receipt.receipt}</h3>
-      <p>{invoice.patient} · {invoice.number}</p><p>{receipt.amount} · {new Date(receipt.created_at).toLocaleString()}</p>
+      <p>{patientDisplayName(invoice.patient)} · {invoice.number}</p><p>{receipt.amount} · {new Date(receipt.created_at).toLocaleString()}</p>
     </article>}
     {(invoice.issued_at || receipt) && <div className="row-actions">
       <button className="action" onClick={() => window.print()}>Print {receipt ? "receipt" : "invoice"}</button>
@@ -89,7 +93,7 @@ export function EncounterBilling({ scope, roles, revision }: Props) {
     }}>
       <label>Visit or admission<select value={choice} onChange={(event) => select(event.target.value)}>
         <option value="">Select visit or admission</option>
-        {visits.map((visit) => <optgroup key={visit.id} label={visit.patient__name}>
+        {visits.map((visit) => <optgroup key={visit.id} label={patientDisplayName(visit.patient__name)}>
           <option value={String(visit.id)}>OPD · V-{visit.id}</option>
           {visit.admission__id && <option value={`${visit.id}:${visit.admission__id}`}>IPD · Admission {visit.admission__id}</option>}
         </optgroup>)}
