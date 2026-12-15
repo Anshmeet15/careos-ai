@@ -3,12 +3,15 @@ import { canOpenModule, crmGroups, crmModuleImages } from "./crmModules";
 import { Icon } from "./icons";
 import { ClinicFlow, type ClinicPage } from "./workflow";
 import { Laboratory } from "./laboratory";
+import { ContactInbox } from "./contactInbox";
+import { LabRequestDesk } from "./labRequestDesk";
 import { Pharmacy } from "./pharmacy";
 import { Inventory } from "./inventory";
 import { Inpatient } from "./inpatient";
 import { Insurance } from "./insurance";
 import { HospitalLanding } from "./hospitalLanding";
 import { DashboardKpis, Reports } from "./reports";
+import { AmbulanceDesk, useAmbulancePoll } from "./ambulanceDesk";
 
 export type Session = { username: string | null; csrfToken: string; patientPortal: boolean };
 type Facility = { id: number; name: string; organizationId: number; organization: string };
@@ -168,6 +171,11 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
     insurance: "Insurance desk",
   };
   const roles = workspace.value?.roles ?? [];
+  const [ambulanceRevision] = useAmbulancePoll();
+  const emergencyQueue = useResource<{ outstanding: number }>(
+    scope && (roles.includes("admin") || roles.includes("reception")) ? scope + "ambulance/?summary=1" : null,
+    ambulanceRevision,
+  );
   const groups = crmGroups.map(({ label, modules }) => ({
     label,
     links: modules.map((module) =>
@@ -232,6 +240,12 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
             {page === "dashboard" && <time><Icon name="calendar" />{dateLabel}</time>}
           </div>}
         {problems.map((message, index) => <p key={index} className="live-error" role="alert">{message}</p>)}
+        {(emergencyQueue.value?.outstanding ?? 0) > 0 && page !== "ambulance" &&
+          <div className="ambulance-notice" role="status">
+            <button className="action" type="button" onClick={() => open("ambulance")}>
+              {emergencyQueue.value?.outstanding} ambulance request(s) awaiting confirmation
+            </button>
+          </div>}
         {!facilities.value && !facilities.error && <p role="status">Loading assigned facilities…</p>}
         {facilities.value?.length === 0 && <p role="status">No facility is assigned to this account.</p>}
         {facility && page === "dashboard" && isAdmin && !roles.includes("reception") && <div className="overview">
@@ -249,12 +263,15 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
           </section>
         </div>}
         {scope && workspace.value && page === "laboratory" && <Laboratory key={scope} scope={scope} username={username} roles={roles} />}
+        {scope && workspace.value && page === "lab-requests" && <LabRequestDesk key={scope} scope={scope} />}
+        {scope && workspace.value && page === "contact-messages" && <ContactInbox key={scope} scope={scope} />}
         {scope && workspace.value && page === "pharmacy" && <Pharmacy key={scope + (navigation.intent ?? "")} scope={scope} visitId={navigation.intent} />}
         {scope && workspace.value && page === "inventory" && <Inventory key={scope} scope={scope} departments={workspace.value.departments} openPurchasing={() => open("purchasing")} />}
         {scope && workspace.value && page === "inpatient" && <Inpatient key={scope + (navigation.intent ?? "")} scope={scope} intent={navigation.intent} openHousekeeping={() => open("housekeeping")} />}
         {scope && workspace.value && page === "insurance" && <Insurance key={scope + (navigation.intent ?? "")} scope={scope} intent={navigation.intent} />}
         {scope && workspace.value && page === "reports" && <Reports key={scope} scope={scope} departments={workspace.value.departments} />}
-        {scope && workspace.value && !["audit", "laboratory", "pharmacy", "inventory", "inpatient", "insurance", "reports"].includes(page) && <ClinicFlow key={scope + page + (navigation.intent ?? "")}
+        {scope && page === "ambulance" && <AmbulanceDesk key={scope} scope={scope} />}
+        {scope && workspace.value && !["ambulance", "audit", "laboratory", "lab-requests", "contact-messages", "pharmacy", "inventory", "inpatient", "insurance", "reports"].includes(page) && <ClinicFlow key={scope + page + (navigation.intent ?? "")}
           scope={scope} page={page} intent={navigation.intent} roles={roles} departments={workspace.value.departments}
           open={open} revision={revision} refresh={() => refresh((value) => value + 1)} leave={leave} setDirty={setDirty} />}
         {page === "dashboard" && operations.length > 0 && <section className="panel operations-grid-panel" aria-label="Hospital operations tools">

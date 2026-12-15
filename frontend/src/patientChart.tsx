@@ -210,7 +210,7 @@ function Dashboard({
   const [collapsed, collapse] = useState(false),
     [mobile, showMenu] = useState(false),
     [account, showProfile] = useState(false);
-  const [page, go] = useState(0),
+  const [page, go] = useState(() => location.hash === "#medical-reports" ? sections.indexOf("Medical Reports") : 0),
     [q, search] = useState(""),
     [from, start] = useState(""),
     [to, end] = useState("");
@@ -312,7 +312,7 @@ function Dashboard({
   }
   function report(r: Report) {
     return (
-      <section key={r.id}>
+      <section className="lab-report-card" key={r.id}>
         <small>
           {r.type} · Visit #{r.visit} · {when(r.at)}
         </small>

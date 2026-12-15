@@ -4,6 +4,7 @@ import { Icon } from "./icons";
 import { useEffect, useState } from "react";
 import { post, useResource } from "./live";
 import { AppointmentDateFields, Data, Form, scheduledAt, status } from "./workflow";
+import "./labReportCards.css";
 
 type Option = { id: number; name: string };
 type Charges = { description: string; amount: string }[];
@@ -207,70 +208,23 @@ function Appointments({ data, refresh, doctor, department }: {
   );
 }
 
-const reportPath = "hospital/report-otp/";
-type ReportResponse = { demo_code?: string; expires_in: number; reports?: PortalData["reports"] };
-
 export function LabReports() {
-  const info = useResource<{ sample: string }>(reportPath);
-  const [phone, setPhone] = useState("");
-  const [challenge, setChallenge] = useState<ReportResponse>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const reports = challenge?.reports;
-  useEffect(() => {
-    if (!reports || !challenge) return;
-    const timer = window.setTimeout(() => {
-      setChallenge(undefined);
-      setPhone("");
-      setError("Access expired. Verify your phone again.");
-    }, challenge.expires_in * 1000);
-    return () => window.clearTimeout(timer);
-  }, [reports, challenge]);
-  async function verify(code?: string) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try { setChallenge(await post<ReportResponse>(reportPath, { phone, code })); }
-    catch (e) { setError((e as Error).message); }
-    finally { setBusy(false); }
-  }
-  if (reports) return <div>
-    <button onClick={() => {
-      setChallenge(undefined);
-      setPhone("");
-      post(reportPath, { close: true }).catch(() => setError("Unable to close access. Please close the browser."));
-    }}>Close reports</button>
-    <Reports data={{ reports }} />
+  return <div className="lab-report-access">
+    <section className="lab-report-card lab-report-signin">
+      <span className="lab-report-icon"><Icon name="file" /></span>
+      <h2>My Medical Reports</h2>
+      <p>Sign in to view and download reports released by your care team.</p>
+      <a className="hs-btn" href="/?patient=1&access=existing#medical-reports">Sign in to Patient Portal</a>
+    </section>
   </div>;
-  return <form onSubmit={e => {
-    e.preventDefault();
-    verify(challenge ? String(new FormData(e.currentTarget).get("code")) : undefined);
-  }}>
-    <h3>View reports</h3>
-    <label>Registered mobile number<input type="tel" required value={phone} readOnly={!!challenge}
-      pattern="[0-9]{10}" maxLength={10} placeholder="10-digit mobile number" onChange={e => setPhone(e.target.value)} /></label>
-    {!challenge && info.value?.sample && <button type="button" onClick={() => setPhone(info.value!.sample)}>
-      Use demo number · {info.value.sample}</button>}
-    {challenge && <>
-      {challenge.demo_code ? <p>Local demo OTP <strong>{challenge.demo_code}</strong> · No SMS sent.</p> :
-        <p>If this number matches one registered patient, use the OTP sent to it. Otherwise contact reception.</p>}
-      <label>Enter OTP<input key={challenge.demo_code} name="code" required inputMode="numeric" pattern="[0-9]{6}"
-        maxLength={6} autoComplete="one-time-code" /></label>
-    </>}
-    {error && <p role="alert">{error}</p>}
-    <button disabled={busy} className="lab-primary">{busy ? "Please wait…" : challenge ? "Verify and view reports" : "Get OTP"}</button>
-    {challenge && <>
-      <button type="button" disabled={busy} onClick={() => verify()}>Resend OTP</button>
-      <button type="button" disabled={busy} onClick={() => { setChallenge(undefined); setError(""); }}>Change number</button>
-    </>}
-  </form>;
 }
 
 function Reports({ data }: { data: Pick<PortalData, "reports"> }) {
   return (
     <section className="panel" id="my-reports"><h2>Released reports</h2>
-      {data.reports.length ? data.reports.map((row) => <article key={row.id}>
-        <h3>{row.name}</h3><pre className="clinical-note">{row.result}</pre>
+      {data.reports.length ? data.reports.map((row) => <article className="lab-report-card" key={row.id}>
+        <h3>{row.name}</h3><p>Released {new Date(row.released_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
+        <pre className="clinical-note">{row.result}</pre>
         <div className="row-actions">
           <a className="action" href={`/api/v1/patient-portal/reports/${row.id}/summary/`} download>Download report</a>
           {row.has_report && <a className="action" href={`/api/v1/patient-portal/reports/${row.id}/`}>Download scan image</a>}
@@ -300,7 +254,7 @@ function Bills({ data }: { data: PortalData }) {
 export type PatientDoctor = {
   department?:number; next_opening?:string|null;
   id: number; display_name: string; specialty: string; credentials: string; experience_years: number | null;
-  subspecialty: string; has_photo: boolean; demo: boolean;
+  subspecialty: string; has_photo: boolean; demo: boolean; bio?: string;
 };
 
 export function OurDoctors({ department, choose, guest = false }: {

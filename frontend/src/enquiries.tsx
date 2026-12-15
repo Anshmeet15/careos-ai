@@ -12,29 +12,36 @@ type Staff = { id: number; username: string };
 const periods = [["today", "Due today"], ["overdue", "Overdue"], ["upcoming", "Upcoming"], ["completed", "Completed"]];
 const sources: Record<string, string> = { phone: "Phone", website: "Website", whatsapp: "WhatsApp" };
 
-export function Enquiries({ scope, revision, refresh, open }: Props) {
+export function Enquiries({ scope, revision, refresh, open, websiteAppointments = false }: Props & { websiteAppointments?: boolean }) {
   const [period, setPeriod] = useState("today");
   const [editing, edit] = useState<Enquiry | "new">();
   const [notice, setNotice] = useState("");
-  const rows = useResource<Enquiry[]>(scope + `enquiries/?view=${period}`, revision);
+  const rows = useResource<Enquiry[]>(scope + `enquiries/?view=${websiteAppointments ? "website-appointments" : period}`, revision);
   const staff = useResource<Staff[]>(editing ? scope + "enquiry-assignees/" : null, revision);
   const current = editing === "new" ? undefined : editing;
   return <section className="panel">
     <div className="section-header">
-      <div><h2>Enquiry worklist</h2><p className="muted">Manually log phone, website, and WhatsApp enquiries.</p></div>
-      <button className="action primary" onClick={() => edit("new")}>+ New enquiry</button>
+      {websiteAppointments ? <>
+        <div><h2>Website appointment requests</h2><p className="muted">Pending reception confirmation. Book the patient to add the visit to the schedule.</p></div>
+        <button className="action" onClick={refresh}>Refresh requests</button>
+      </> : <>
+        <div><h2>Enquiry worklist</h2><p className="muted">Manually log phone, website, and WhatsApp enquiries.</p></div>
+        <button className="action primary" onClick={() => edit("new")}>+ New enquiry</button>
+      </>}
     </div>
-    <div className="row-actions worklist-filters" role="group" aria-label="Enquiry views">
+    {!websiteAppointments && <div className="row-actions worklist-filters" role="group" aria-label="Enquiry views">
       {periods.map(([value, label]) => <button key={value} className={period === value ? "action primary" : "action"}
         aria-pressed={period === value} onClick={() => setPeriod(value)}>{label}</button>)}
-    </div>
+    </div>}
     {notice && <p className="success-message" role="status">{notice}</p>}
     <Data state={rows}>{(records) => records.length ? <div className="clinic-table-wrap" tabIndex={0} role="region" aria-label="Enquiry results">
-      <table className="desk-table"><thead><tr>{["Patient or caller", "Source", "Owner", "Due date", "Outcome", "Actions"]
+      <table className="desk-table"><thead><tr>{(websiteAppointments ? ["Request", "Patient or caller", "Requested visit", "Actions"] : ["Patient or caller", "Source", "Owner", "Due date", "Outcome", "Actions"])
         .map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{records.map((row) => <tr key={row.id}>
-          <td><strong>{row.name}</strong><small>{row.phone}</small></td><td>{sources[row.source]}</td>
-          <td>{row.assignee}</td><td>{row.due_date}</td><td>{row.outcome || "—"}</td>
+          {websiteAppointments && <td>#{row.id}</td>}
+          <td><strong>{row.name}</strong><small>{row.phone}</small></td>
+          {websiteAppointments ? <td>{row.notes}</td> : <><td>{sources[row.source]}</td>
+          <td>{row.assignee}</td><td>{row.due_date}</td><td>{row.outcome || "—"}</td></>}
           <td><div className="row-actions">
             {!row.completed_at && <>
               <button className="action" onClick={() => edit(row)}>Edit enquiry</button>
@@ -45,7 +52,7 @@ export function Enquiries({ scope, revision, refresh, open }: Props) {
           </div></td>
         </tr>)}</tbody>
       </table>
-    </div> : <p className="empty-state" role="status">No enquiries in this view.</p>}</Data>
+    </div> : <p className="empty-state" role="status">{websiteAppointments ? "No pending website appointment requests." : "No enquiries in this view."}</p>}</Data>
     {editing && <Drawer title={current ? "Edit enquiry" : "New enquiry"} close={() => edit(undefined)}>
       <Data state={staff}>{(people) => <Form label="Save enquiry" submit={async (form) => {
         const row = await post<Enquiry>(scope + (current ? `enquiries/${current.id}/` : "enquiries/"), Object.fromEntries(form));

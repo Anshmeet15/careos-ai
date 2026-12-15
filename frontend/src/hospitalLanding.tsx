@@ -3,27 +3,29 @@ import { Surgeries } from "./surgeries";
 import { VideoConsultation } from "./videoConsultation";
 import { LabTests } from "./labRequests";
 import { GuestVisit } from "./guestVisit";
-import { LabReports, serviceFor, serviceHash as go } from "./patientPortal";
+import { EmergencyPage } from "./emergency";
+import { LabReports, serviceFor, serviceHash as go, type PatientDoctor } from "./patientPortal";
 import { AccessDialog, type AccessMode } from "./accessDialog";
+import { ContactDialog } from "./contactDialog";
 import { useRef, useEffect, useState, type CSSProperties } from "react";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { post, useResource } from "./live";
 import { brand } from "./hospitalConfig";
 import walk from "./hospital-walk.mp4";
 import team from "./team.webp";
 import building from "./hospital-exterior.webp";
 import "./hospital.css";
+import "./homeHub.css";
 
 function HospitalFilm() {
   const film = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const video = film.current!;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
       if (preference.matches) video.pause();
-      else void video.play().catch(() => setPlaying(false));
+      else void video.play().catch(() => undefined);
     };
     sync();
     preference.addEventListener("change", sync);
@@ -37,46 +39,16 @@ function HospitalFilm() {
         src={brand.banner || team}
         fetchPriority="high"
       />
-      {!failed && (
-        <>
-          <video
-            ref={film}
-            aria-hidden="true"
-            muted
-            playsInline
-            loop
-            preload="none"
-            src={walk}
-            onPlaying={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onError={() => setFailed(true)}
-          />
-          <button
-            type="button"
-            className="film-control"
-            aria-label={
-              playing ? "Pause background video" : "Play background video"
-            }
-            onClick={() => {
-              const v = film.current!;
-              if (v.paused) void v.play().catch(() => setFailed(true));
-              else v.pause();
-            }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                d={playing ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z"}
-              />
-            </svg>
-          </button>
-        </>
-      )}
+      {!failed && <video
+        ref={film}
+        aria-hidden="true"
+        muted
+        playsInline
+        loop
+        preload="none"
+        src={walk}
+        onError={() => setFailed(true)}
+      />}
     </>
   );
 }
@@ -103,13 +75,31 @@ type Hospital = {
 const signup = "#portal-register",
   login = "#user-login";
 const book = go("appointments");
+const contactFormRoute = "#portal-contact-form";
+const emergencyRoute = "#portal-emergency";
+const ambulanceRoute = "#portal-emergency-request";
+const collectionRoute = "#portal-home-collection";
+const shortcuts: [string, string, IconName][] = [
+  ["Find a Doctor", go("our-doctors"), "people"],
+  ["Medical Reports", go("my-reports"), "file"],
+  ["Our Departments", go("our-doctors"), "menu"],
+  ["Patient Portal", "/?patient=1&access=existing", "person"],
+];
+const serviceTiles: [string, string, IconName][] = [
+  ["Lab Tests", go("lab-tests"), "lab"],
+  ["Home Sample Collection", collectionRoute, "home"],
+  ["Video Consultation", go("video-consultation"), "video"],
+  ["Surgeries", go("surgeries"), "bed"],
+  ["Appointments", book, "calendar"],
+  ["Medical Reports", go("my-reports"), "file"],
+];
 const nav = [
   ["Home", "#portal-top"],
   ["Our Doctors", go("our-doctors")],
   ["Services", "#portal-services"],
-  ["Departments", "#portal-departments"],
-  ["About Us", "#portal-about"],
+  ["Departments", go("our-doctors")],
   ["Contact Us", "#portal-contact"],
+  ["Emergency", emergencyRoute],
 ];
 
 function identity(name: string) {
@@ -176,10 +166,11 @@ function Header({ name }: { name: string }) {
       <div className="hs-wrap hs-bar">
         {identity(name)}
         <nav aria-label="Main" className={open === "nav" ? "expanded" : ""}>
-          {nav.map(([text, url]) => (
+          {nav.filter(([text]) => text !== "Departments").map(([text, url]) => (
             <a
               href={url}
               key={url}
+              className={url === emergencyRoute ? "emergency-entry" : undefined}
               aria-current={
                 (location.hash || "#portal-top") === url ? "page" : undefined
               }
@@ -220,18 +211,29 @@ function Search({
   branch,
   departments,
   choose,
+  onlineRequests,
 }: {
   services: [string, string, string][];
   branch: string;
   departments: Department[];
   choose: (id: number) => void;
+  onlineRequests: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [show, setShow] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const doctorList = useResource<PatientDoctor[]>(
+    show && query.trim().length > 1 && onlineRequests ? "hospital/appointments/" : null,
+  );
   const matches = (name: string) =>
     name.toLowerCase().includes(query.trim().toLowerCase());
   const list = departments.filter((d) => matches(d.name));
-  const links = services.filter(([title, desc]) => matches(title + " " + desc));
+  const doctors = doctorList.value?.filter((d) => matches(d.display_name + " " + d.specialty)).slice(0, 5) ?? [];
+  const links = [
+    ["Lab reports", "View released medical results", go("my-reports")],
+    ["Home sample collection", "Find lab tests eligible for home collection", collectionRoute],
+    ...services,
+  ].filter(([title, desc]) => matches(title + " " + desc));
   return (
     <div
       className="hs-discovery"
@@ -239,7 +241,11 @@ function Search({
         if (!e.currentTarget.contains(e.relatedTarget)) setShow(false);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") setShow(false);
+        if (e.key === "Escape" && show) {
+          e.preventDefault();
+          input.current?.focus();
+          setShow(false);
+        }
       }}
     >
       <form
@@ -263,9 +269,10 @@ function Search({
           <b>{branch}</b>
         </span>
         <input
+          ref={input}
           type="search"
-          aria-label="Search departments and services"
-          placeholder="Department or service"
+          aria-label="Search doctors, departments and services"
+          placeholder="Search doctors, departments or services"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -279,10 +286,13 @@ function Search({
         </button>
       </form>
       {show && (
-        <div className="hs-pop" aria-label="Search results">
-          {!list.length && !links.length && (
-            <p role="status">No results. Try a department name or “reports”.</p>
+        <div className="hs-pop" role="region" aria-label="Search results">
+          {!list.length && !links.length && !doctors.length && (
+            <p role="status">No results. Try a doctor, department or “reports”.</p>
           )}
+          {doctors.map((doctor) => <a key={doctor.id} href={"#portal-doctor-" + doctor.id} onClick={() => setShow(false)}>
+            {doctor.display_name} · {doctor.specialty}
+          </a>)}
           {list.map((d) => (
             <button
               key={d.id}
@@ -302,7 +312,7 @@ function Search({
         </div>
       )}
       <div className="hs-popular">
-        Popular searches
+        Quick links
         {departments.slice(0, 3).map((d) => (
           <button
             key={d.id}
@@ -317,49 +327,6 @@ function Search({
         <a href={go("my-reports")}>Lab reports</a>
       </div>
     </div>
-  );
-}
-
-function Departments({
-  list,
-  choose,
-}: {
-  list: Department[];
-  choose: (id: number) => void;
-}) {
-  const [all, setAll] = useState(false);
-  return (
-    <section id="portal-departments" className="hs-wrap hs-section">
-      <span className="eyebrow">Departments</span>
-      <h2>Find the right specialty</h2>
-      {!list.length && <p>Department listings are currently unavailable.</p>}
-      <div className="hs-grid">
-        {list.slice(0, all ? undefined : 4).map((d) => {
-          const info = brand.departments[d.name];
-          return (
-            <article className="hs-card" key={d.id}>
-              <img
-                className="hs-round"
-                loading="lazy"
-                src={info?.image || building}
-                alt=""
-              />
-              <h3>{d.name}</h3>
-              <p>{info?.description || "Find care in " + d.name + "."}</p>
-              <a href={"#portal-department-" + d.id}>Explore department →</a>
-              <button className="hs-btn" onClick={() => choose(d.id)}>
-                Book Appointment
-              </button>
-            </article>
-          );
-        })}
-      </div>
-      {list.length > 4 && (
-        <button className="hs-btn" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : "View All Departments"}
-        </button>
-      )}
-    </section>
   );
 }
 
@@ -453,21 +420,24 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
   const info = useResource<Hospital>("hospital/");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const p = info.value?.profile || {};
   const services: [string, string, string][] = [
     [
-      "Instant Video Consultation",
-      "Choose a specialist and request a call",
+      "Video Consultation",
+      "Request a callback to arrange a video visit",
       go("video-consultation"),
     ],
-    ["Find Doctors Near You", "Browse hospital doctors", go("our-doctors")],
-    ["Lab Tests", "Find tests, book and view reports", go("lab-tests")],
+    ["Find Doctors", "Browse by specialty", go("our-doctors")],
+    ["Lab Tests", "Find tests and request collection", go("lab-tests")],
     ["Surgeries", "Explore procedures and request a callback", go("surgeries")],
   ];
   const service = serviceFor(hash);
+  const emergency = hash === emergencyRoute || hash === ambulanceRoute;
+  const homeCollection = hash === collectionRoute;
   const surgery = service?.id === "surgeries";
   const video = service?.id === "video-consultation";
-  const lab = service?.id === "lab-tests";
+  const lab = homeCollection || service?.id === "lab-tests";
   const reports = service?.id === "my-reports";
   const directory = service?.id === "our-doctors";
   const profileId =
@@ -475,7 +445,7 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
   const unitId =
     Number(/^#portal-department-(\d+)$/.exec(hash)?.[1]) || undefined;
   const standalone =
-    lab || reports || directory || video || surgery || !!profileId || !!unitId;
+    emergency || lab || reports || directory || video || surgery || !!profileId || !!unitId;
   const visit = service?.id === "appointments";
   const [doctor, setDoctor] = useState<number>();
   const dialog = initial === "staff" || hash === login;
@@ -501,15 +471,21 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
       return;
     }
     if (!dialog) {
-      document
-        .getElementById(standalone || visit ? "website-care" : hash.slice(1))
-        ?.scrollIntoView({ block: "start" });
+      if (hash === ambulanceRoute) {
+        document.getElementById("ambulance-request")?.scrollIntoView({ block: "start" });
+      } else if (emergency) {
+        window.scrollTo(0, 0);
+      } else {
+        document
+          .getElementById(standalone || visit ? "website-care" : hash.slice(1))
+          ?.scrollIntoView({ block: "start" });
+      }
       if (service || standalone)
         document
-          .getElementById("service-title")
+          .getElementById(hash === ambulanceRoute ? "ambulance-title" : "service-title")
           ?.focus({ preventScroll: true });
     }
-  }, [hash, service, standalone, visit, dialog, department]);
+  }, [hash, service, standalone, visit, dialog, department, emergency]);
 
   useEffect(() => {
     if (!visit) setDoctor(undefined);
@@ -518,15 +494,16 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
 
   const name = brand.name || p.name || "CareOS";
   const departments = info.value?.departments || [];
+  const onlineRequests = Boolean(info.value?.branch);
   const contact =
     p.address || p.emergency_phone || p.opd_hours || p.reception_phone;
   useEffect(() => {
     document.title = standalone
-      ? (service?.label || (profileId ? "Doctor profile" : "Department")) +
+      ? (emergency ? "Emergency" : homeCollection ? "Home sample collection" : service?.label || (profileId ? "Doctor profile" : "Department")) +
         " | " +
         name
       : name + " | Appointments & patient services";
-  }, [name, standalone, service]);
+  }, [name, standalone, service, emergency, homeCollection, profileId]);
   async function choose(id: number) {
     if (pending) return;
     setPending(true);
@@ -578,6 +555,11 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
           const link = (event.target as Element)
             .closest("a")
             ?.getAttribute("href");
+          if (link === "#portal-contact") {
+            event.preventDefault();
+            setContactOpen(true);
+            return;
+          }
           if (link === hash && service) {
             document.getElementById("website-care")?.scrollIntoView();
           }
@@ -596,7 +578,15 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
           </div>
         )}
         <Header name={name} />
-        {visit ? (
+        {emergency ? (
+          <EmergencyPage profile={p} name={name} />
+        ) : visit && (info.error || (info.value && !onlineRequests)) ? (
+          <main id="website-care" className="hs-wrap website-service">
+            <h1 id="service-title" tabIndex={-1}>Request an appointment</h1>
+            <p role="status">Online appointment requests are currently unavailable.</p>
+            <a className="hs-btn" href="#portal-contact">Hospital contact details</a>
+          </main>
+        ) : visit ? (
           <GuestVisit
             key={hash + department}
             departments={departments}
@@ -609,15 +599,14 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
               key={hash}
               unit={unitId}
               profile={profileId}
-              selected={department}
               departments={departments}
               book={requestVisit}
             />
           </main>
         ) : surgery ? (
-          <Surgeries phone={p.reception_phone} />
+          <Surgeries phone={p.reception_phone} onlineRequests={onlineRequests} />
         ) : video ? (
-          <VideoConsultation departments={departments} />
+          <VideoConsultation departments={departments} onlineRequests={onlineRequests} />
         ) : lab || reports ? (
           <main id="website-care" className="lab-page">
             <section
@@ -631,17 +620,20 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
                 </span>
                 <div>
                   <h1 id="service-title" tabIndex={-1}>
-                    {service.label}
+                    {homeCollection ? "Home sample collection" : service?.label}
                   </h1>
-                  <p>{service.description}</p>
+                  <p>{homeCollection ? "Choose a lab test eligible for home collection." : service?.description}</p>
                 </div>
               </div>
               {reports ? (
-                <div className="lab-shop">
-                  <LabReports />
-                </div>
+                <LabReports />
+              ) : onlineRequests ? (
+                <LabTests key={hash} facility={info.value?.branch || name} contacts={p} initialMode={homeCollection ? "home" : "centre"} />
               ) : (
-                <LabTests facility={info.value?.branch || name} contacts={p} />
+                <div className="lab-shop">
+                  <p role="status">Online lab requests are currently unavailable.</p>
+                  <a className="hs-btn" href={go("my-reports")}>View released reports</a>
+                </div>
               )}
             </section>
           </main>
@@ -652,7 +644,7 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
               <div className="hs-wrap hero-layout">
                 <div className="hero-intro">
                   <span className="eyebrow">
-                    <i /> CareOS · Patient services
+                    <i /> Patient services
                   </span>
                   <h1>
                     Your Health.
@@ -660,180 +652,69 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
                     <em>Our Priority.</em>
                   </h1>
                   <p>
-                    Discover trusted healthcare, connect with experienced
-                    specialists, and manage your healthcare journey through one
-                    seamless platform.
+                    Find a specialist, request an appointment or view your medical reports.
                   </p>
                   <div className="hs-row">
                     <a className="hs-btn" href={book}>
-                      <Icon name="calendar" /> Book an Appointment
+                      <Icon name="calendar" /> Request an appointment
                     </a>
-                    <a className="hs-btn hs-outline" href="#portal-departments">
-                      Explore Departments <span>→</span>
+                    <a className="hs-btn hs-outline" href={go("our-doctors")}>
+                      Browse departments <span aria-hidden="true">→</span>
                     </a>
-                  </div>
-                  <div className="trust-line">
-                    <span>✓ Private patient access</span>
-                    <span>✓ Reception follow-up</span>
+                    <a className="hs-btn emergency-entry" href={emergencyRoute}>Emergency</a>
                   </div>
                 </div>
-                <div className="hero-visual">
-                  <a href={go("our-doctors")}>
-                    <Icon name="doctor" />
-                    <span>
-                      <strong>Find a specialist</strong>Browse doctor profiles
-                    </span>
-                    ↗
-                  </a>
-                  <a href={go("my-reports")}>
-                    <Icon name="file" />
-                    <span>
-                      <strong>Medical reports</strong>View released results
-                    </span>
-                    ↗
-                  </a>
+              </div>
+            </section>
+            <div className="care-home-light">
+              <div className="hs-wrap care-hub">
+                <div className="care-hub-tools">
+                  <Search services={services} branch={info.value?.branch || name}
+                    departments={departments} choose={choose} onlineRequests={onlineRequests} />
+                  <nav className="care-hub-shortcuts" aria-label="Patient shortcuts">
+                    {shortcuts.map(([title, href, icon]) => <a key={href} href={href}><Icon name={icon} />{title}</a>)}
+                  </nav>
                 </div>
+                <Directory featured departments={departments} book={requestVisit} />
+                {pending && <p className="hs-error" role="status">Finding doctors…</p>}
+                {error && <p className="hs-error" role="alert">{error} <button onClick={() => setError("")}>Dismiss</button></p>}
               </div>
-            </section>
-            <section
-              className="hs-wrap quick-care"
-              aria-label="Quick appointment booking"
-            >
-              <div>
-                <h2>Plan your visit</h2>
-                <p>Find a department or service</p>
-              </div>
-              <Search
-                services={services}
-                branch={info.value?.branch || name}
-                departments={departments}
-                choose={choose}
-              />
-            </section>
-            <section
-              className="hs-wrap home-services"
-              aria-label="Services"
-              id="portal-services"
-            >
-              <div className="care-heading">
-                <div>
-                  <span className="eyebrow">Care at your fingertips</span>
-                  <h2>Popular services</h2>
-                </div>
-                <a href={go("my-reports")}>View reports →</a>
-              </div>
-              <div className="care-cards" id="portal-doctors">
-                {services.map(([title, description, href]) => (
-                  <a key={title} href={href}>
-                    <span className="care-photo" aria-hidden="true" />
-                    <h3>{title}</h3>
-                    <p>{description}</p>
-                  </a>
-                ))}
-              </div>
-            </section>
-            <Directory featured departments={departments} book={requestVisit} />
-            {pending && (
-              <p className="hs-error" role="status">
-                Finding doctors…
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="hs-error">
-                {error} <button onClick={() => setError("")}>Dismiss</button>
-              </p>
-            )}
-            <div className="hs-tint">
-              {info.value ? (
-                <Departments list={departments} choose={choose} />
-              ) : (
-                <section className="hs-wrap hs-section" id="portal-departments">
-                  <h2>Departments</h2>
-                  <p role="status">
-                    {info.error
-                      ? "Department listings are unavailable. Please try again later."
-                      : "Loading departments…"}
-                  </p>
-                </section>
-              )}
             </div>
-            <section className="hs-wrap hs-section hs-split" id="portal-about">
-              <figure>
-                <img
-                  src={brand.building || building}
-                  loading="lazy"
-                  alt={
-                    brand.building
-                      ? "Hospital exterior"
-                      : "Illustrative hospital exterior"
-                  }
-                />
-                {!brand.building && (
-                  <figcaption>Illustrative hospital exterior</figcaption>
-                )}
-              </figure>
-              <div>
-                <span className="eyebrow">About {name}</span>
-                <h2>Why choose {name}?</h2>
-                <p>
-                  {brand.introduction ||
-                    p.description ||
-                    "Request a visit, explore lab tests and access released reports from home."}
-                </p>
-                {brand.about.map(([label, desc]) => (
-                  <div key={label}>
-                    <h3>{label}</h3>
-                    <p>{desc}</p>
-                  </div>
-                ))}
-
-                {[
-                  "Book appointments online",
-                  "Request home collection",
-                  "View released reports by mobile OTP",
-                ].map((t) => (
-                  <p className="hs-benefit" key={t}>
-                    {t}
-                  </p>
-                ))}
-                {brand.statistics.map(([label, value]) => (
-                  <p key={label}>
-                    <strong>{value}</strong> {label}
-                  </p>
-                ))}
+            <section className="care-home-dark care-services" id="portal-services" aria-labelledby="hub-services">
+              <div className="hs-wrap care-hub-panel">
+                <div className="care-hub-title">
+                  <h2 id="hub-services">Healthcare Services</h2>
+                </div>
+                <div className="care-hub-tiles">
+                  {serviceTiles.map(([title, href, icon]) => <a key={href} href={href}><Icon name={icon} />{title}</a>)}
+                </div>
               </div>
             </section>
-            <Stories />
-            {(!brand.facilities.length || !brand.testimonials.length) && (
-              <section className="hs-wrap visit-guide">
-                {!brand.facilities.length && (
-                  <article>
-                    <Icon name="home" />
-                    <h2>Hospital facilities</h2>
-                    <p>{info.value?.branch || name}</p>
-                    <p>
-                      {p.address ||
-                        "Contact reception for directions and facility information."}
-                    </p>
-                    <a href="#portal-contact">Contact the hospital →</a>
-                  </article>
-                )}
-                {!brand.testimonials.length && (
-                  <article>
-                    <Icon name="people" />
-                    <h2>Your patient experience</h2>
-                    <p>
-                      Request a visit, confirm a time with reception and check
-                      your records after your consultation.
-                    </p>
-                    <a href="/?patient=1&access=existing">
-                      Open patient portal →
-                    </a>
-                  </article>
-                )}
-              </section>
-            )}
-            <section className="hs-tint">
+            <div className="care-home-light">
+              <div className="hs-wrap care-hub-support">
+                <article className="care-location-card">
+                  <img src={brand.building || building} alt={brand.building ? "Hospital exterior" : "Illustrative hospital exterior"} loading="lazy" />
+                  <div>
+                    <h2>Hospital Location</h2>
+                    <p>{p.address || "Hospital address is currently unavailable."}</p>
+                    {brand.directions || p.address ? <a className="hs-btn"
+                      href={brand.directions || "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(p.address || "")}
+                      target="_blank" rel="noopener noreferrer">Get Directions</a> :
+                      <a href="#portal-contact">Contact details →</a>}
+                  </div>
+                </article>
+                <article className="care-urgent-card">
+                  <Icon name="ambulance" />
+                  <div>
+                    <h2>Need Immediate Help?</h2>
+                    <p>Request an ambulance or contact emergency services.</p>
+                    <a className="hs-btn emergency-entry" href={ambulanceRoute}>Request Ambulance →</a>
+                  </div>
+                </article>
+              </div>
+              <Stories />
+            </div>
+            <section className="care-home-contact">
               <div className="hs-wrap hs-section hs-split">
                 <div id="portal-faq">
                   <h2>Frequently asked questions</h2>
@@ -848,6 +729,7 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
                   <h2>Contact us</h2>
                   <h3>{name}</h3>
                   <Contact profile={p} />
+                  <a href="#portal-contact" className="hs-btn hs-outline">Open contact form</a>
                   {brand.email && (
                     <a href={"mailto:" + brand.email}>{brand.email}</a>
                   )}
@@ -884,7 +766,13 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
               </div>
               <div>
                 <h3>Hospital</h3>
-                {nav.slice(1).map(([t, u]) => (
+                <details id="portal-about">
+                  <summary>About Us</summary>
+                  <p>{brand.introduction || p.description || "Find a specialist, request a visit and access released reports."}</p>
+                  {brand.about.map(([label, desc]) => <p key={label}><strong>{label}</strong> · {desc}</p>)}
+                  {brand.statistics.map(([label, value]) => <p key={label}><strong>{value}</strong> {label}</p>)}
+                </details>
+                {nav.slice(1).filter(([, u]) => u !== "#portal-contact").map(([t, u]) => (
                   <a key={u} href={u}>
                     {t}
                   </a>
@@ -915,6 +803,10 @@ export function HospitalLanding({ initial }: { initial?: AccessMode } = {}) {
             </div>
           </div>
         </footer>
+        {(contactOpen || hash === contactFormRoute) && <ContactDialog close={() => {
+          setContactOpen(false);
+          if (hash === contactFormRoute) replaceHash("");
+        }} />}
         <nav aria-label="Mobile shortcuts" className="hs-bottom">
           <a href="#portal-top">
             <Icon name="home" />

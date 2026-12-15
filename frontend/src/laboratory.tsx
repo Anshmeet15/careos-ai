@@ -47,6 +47,7 @@ function OrderDetail({ order, path, update }: { order: Order; path: string; upda
     <h2>{order.name}</h2>
     <p>{order.patient} · V-{order.visit_id}</p>
     <p role="status">{labels[order.status]}</p>
+    {order.status === "released" && <p>The patient can view this report in Medical Reports after signing in.</p>}
     {order.can_collect && <Form label={order.modality === "radiology" ? "Mark scan complete" : "Mark sample collected"} submit={async () => {
       await post(path + "collect/", {}); update(); return "Collection or scan recorded.";
     }} />}

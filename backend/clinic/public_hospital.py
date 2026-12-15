@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -46,10 +47,13 @@ def hospital(request):
 
 
 def public_profiles(facility):
-    if facility != demo_facility():
-        return DoctorProfile.objects.none()
+    allowed = Q(public_directory=True, demo=False)
+    if facility.name == "Demo Main Facility" and facility.organization.name == "Synthetic Demo Hospital":
+        allowed |= Q(public_directory=True, demo=True)
+    if facility == demo_facility():
+        allowed |= Q(demo=True)
     return DoctorProfile.objects.filter(
-        demo=True, assignment__facility=facility, assignment__role=RoleAssignment.Role.DOCTOR,
+        allowed, assignment__facility=facility, assignment__role=RoleAssignment.Role.DOCTOR,
         assignment__user__is_active=True,
     ).exclude(display_name="")
 
@@ -80,8 +84,6 @@ class VisitRequest(serializers.Serializer):
     def validate(self, data):
         if data["mode"] == "clinic" and "preferred" not in data:
             raise serializers.ValidationError({"preferred": "Choose a visit time."})
-        if data["mode"] == "video" and data.get("department"):
-            raise serializers.ValidationError({"department": "Choose a video specialty."})
         return data
 
 
@@ -103,7 +105,8 @@ def appointments(request):
         for profile in profiles.select_related("assignment__clinichours__department").order_by("display_name"):
             row = {"id": profile.pk, "display_name": profile.display_name, "specialty": profile.specialty,
                    "subspecialty": profile.subspecialty, "credentials": profile.credentials,
-                   "experience_years": profile.experience_years, "has_photo": bool(profile.photo), "demo": profile.demo}
+                   "experience_years": profile.experience_years, "has_photo": bool(profile.photo), "demo": profile.demo,
+                   "bio": profile.bio if profile.public_directory and not profile.demo else ""}
             hours = getattr(profile.assignment, "clinichours", None)
             if (hours and hours.department.facility_id == facility.pk
                     and hours.department.name in settings.PUBLIC_DEPARTMENTS):
@@ -129,10 +132,20 @@ def appointments(request):
         profiles = profiles.filter(specialty=specialty)
         notes.append(specialty)
     if data.get("department"):
-        notes.append(get_object_or_404(Department, pk=data["department"], facility=facility,
-                                      name__in=settings.PUBLIC_DEPARTMENTS).name)
+        department = get_object_or_404(Department, pk=data["department"], facility=facility,
+                                       name__in=settings.PUBLIC_DEPARTMENTS)
+        if video:
+            profiles = profiles.filter(assignment__clinichours__department=department)
+        notes.append(department.name)
     if data.get("doctor"):
-        notes.append(get_object_or_404(profiles, pk=data["doctor"]).display_name)
+        profile = get_object_or_404(profiles.select_related("assignment__clinichours__department"), pk=data["doctor"])
+        hours = getattr(profile.assignment, "clinichours", None)
+        if (video and data.get("preferred") and hours and not hours.staff_only
+                and hours.department.facility_id == facility.pk
+                and hours.department.name in settings.PUBLIC_DEPARTMENTS
+                and data["preferred"] not in openings(hours)):
+            return conflict("That time is no longer a listed opening. Reopen the request to check availability.")
+        notes.append(profile.display_name)
     action = "video_consult.requested" if video else "appointment.requested"
     return website_enquiry(facility, data, notes, action)
 

@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from .access import facility_scope
 from .followups import active_staff
 from .front_desk import CLINIC_TIME
-from .models import Enquiry, RoleAssignment
+from .models import AuditEvent, Enquiry, RoleAssignment
 from .workflow import clean, conflict, event
 
 
@@ -66,12 +66,16 @@ def collection(request, organization_id, facility_id):
     period = request.query_params.get("view", "today")
     days = {"today": {"due_date": today}, "overdue": {"due_date__lt": today}, "upcoming": {"due_date__gt": today}}
     rows = Enquiry.objects.filter(facility=facility).select_related("assignee")
-    if period == "completed":
+    if period == "website-appointments":
+        requests = AuditEvent.objects.filter(facility=facility, action="appointment.requested").values("subject_id")
+        rows = rows.filter(source="website", pk__in=requests, appointment_id__isnull=True,
+                           completed_at__isnull=True).order_by("-pk")
+    elif period == "completed":
         rows = rows.filter(completed_at__isnull=False).order_by("-completed_at", "-pk")
     elif period in days:
         rows = rows.filter(completed_at__isnull=True, **days[period]).order_by("due_date", "pk")
     else:
-        raise serializers.ValidationError({"view": "Select today, overdue, upcoming or completed."})
+        raise serializers.ValidationError({"view": "Select today, overdue, upcoming, completed or website-appointments."})
     return Response([present(row) for row in rows])
 
 

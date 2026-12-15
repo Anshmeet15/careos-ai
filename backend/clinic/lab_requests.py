@@ -12,7 +12,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .demo_otp import demo_facility
+from .demo_otp import demo_facility, synthetic_facility
 from .documents import image_content
 from .enquiries import reception_facility
 from .models import AuditEvent, Facility, LabRequest, Patient
@@ -48,7 +48,7 @@ def public_catalogue(request):
 
 
 def catalogue(patient=None):
-    facility = demo_facility()
+    facility = synthetic_facility() if settings.DEMO_LAB_CATALOGUE else demo_facility()
     if not facility or (patient and facility != patient.facility):
         return {}
     return {code: dict(code=code, name=name, category=category, price=price, includes=includes,

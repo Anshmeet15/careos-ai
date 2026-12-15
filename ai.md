@@ -212,3 +212,101 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 - Deployed GitHub master fd91728 from a clean Git archive through the Vercel CLI. Staged the production build without assigning the domain, then promoted the Ready deployment after smoke checks and schema verification.
 - Created an encrypted PostgreSQL snapshot and verified an isolated PostgreSQL 18 restore before applying clinic migrations 0026–0032. Production migrate --check passed. The live domain serves the updated homepage video assets and staff icon tint. Staff/patient entry routes, session endpoint, public hospital endpoint and database readiness returned HTTP 200. Authenticated production workflows were not exercised.
 - The Vercel CLI twice rejected connecting the private GitHub repository. Project inspection still shows Git Repository Not connected. Future automatic deployments require granting the Vercel GitHub App access to the repository. The temporary verification bypass was revoked.
+
+## Emergency website page · 15 December 2026
+
+- Added the Emergency homepage and navigation link, emergency.tsx, emergency.css and locally bundled illustrative WebP assets. The page uses the published Hospital Profile phone and address from the existing hospital API. Without a configured phone it dials 112 (India); directions and opt-in Google Maps require a published address. Ambulance requests use a phone handoff and require operator confirmation. Hospital availability and its actual address/number have not been confirmed.
+- npm run build, Docker frontend rebuild, local database readiness and git diff --check passed. Edge verified homepage navigation, four cards, telephone links, keyboard dismissal and focus restoration, and no horizontal overflow at 390, 768 and 1440px. Configured contact and Maps behavior were tested with a browser fixture. No emergency calls were placed. Local only.
+- The homepage and navbar Emergency links have a persistent red button style and three slow outline pulses. The animation is disabled with reduced-motion preferences. Docker frontend rebuild, served CSS and JavaScript checks, and git diff --check passed.
+
+## Ambulance request and dispatch · 15 December 2026
+
+- Added backend/clinic/ambulance.py and migration 0033 for facility-owned ambulance requests and audited staff transitions. Public intake uses CSRF, request keys for retry idempotency, and a separate private tracking token stored in the requesting tab. Patient name, phone, notes and exact pickup are confined to authorized facility staff. Admin and reception roles see the queue and dashboard alerts. Open screens refresh every five seconds.
+- The Emergency page has a pickup form, device location and coordinate entry, and optional click-to-pick Google Maps. Staff confirm vehicle availability, assign a named driver, then separately confirm dispatch and pickup milestones. Unavailable is an explicit status. GPS and ETA require an actual fleet location integration. CAREOS_AMBULANCE_FACILITY_ID enables intake, CAREOS_AMBULANCE_SUPPORT_24H defaults off, and CAREOS_AMBULANCE_MAPS_KEY is an optional browser-restricted key. Only the ignored local configuration was enabled for the synthetic facility. Confirm staffing, public contact details and configuration before production.
+- Docker applied 0033. Django check, migration drift check and 78 PostgreSQL-backed clinic tests passed. The local Edge browser completed intake on mobile, the authorized staff alert, pending confirmation, assignment, dispatch, arrival and pickup, with each status appearing on the public request screen. No real calls were placed and no live Maps, GPS, or ETA provider was used.
+- Compacted the public ambulance form and removed the optional notes input. Share current location attaches a single permission-gated device position; manual coordinates and the optional Google Maps picker are under the alternate-location disclosure. Docker frontend build and git diff --check passed. Edge verified the whole form fit at 1280x720, no horizontal overflow at 390px, and simulated geolocation coordinates persisted to the staff queue.
+- Latest UI update: About Us navigation is footer-only and ambulance intake uses pickup address without browser-location collection. Migration 0034 makes coordinates optional and preserves previously recorded pins. Staff map links search the address when no pin exists. Docker build, migration drift, both ambulance tests, and Edge footer navigation plus address-only submission passed.
+
+## Public CareOS UI polish · 15 December 2026
+
+- Simplified the hospital homepage copy and spacing, restored red emphasis to the Emergency button, made lab reports a direct service-search result, and removed duplicate footer contact navigation. The original hospital-walk video source, autoplay and pause controls were preserved.
+- Public appointment, video, lab and surgery pages present unavailable states when the installation has no public portal facility configured. Staff and patient sign-in, reports, and locally configured emergency intake retain their existing routes. No API or database contract changes were made for this polish.
+- The Docker frontend build and 78 clinic tests passed. Edge verified video playback and pause/resume, three viewport widths, lab report search, six service routes and both sign-in screens. Public facility-dependent submissions were not exercised through the unconfigured local website.
+
+## Below-banner homepage layout · 15 December 2026
+
+- Kept the existing homepage video asset, autoplay and reduced-motion behavior, and removed the visible pause control. Reworked the area below it in hospitalLanding.tsx and homeHub.css with a search and shortcuts row, compact doctor cards, configured specialties, service tiles, hospital location and a direct ambulance request link.
+- publicCare.tsx reuses published doctor data for the homepage and labRequests.tsx opens the existing collection flow in home mode from the new shortcut. No fabricated profiles, ratings, addresses or facility claims. The local public portal facility remains unconfigured.
+- Docker frontend build and git diff --check passed. Edge checked original video playback, no pause icon, responsive layout at 390, 768 and 1440 px, eight service destinations, search and direct ambulance form focus. Configured doctor search and specialty links also passed with isolated browser fixtures.
+
+## Public Our Doctors directory · 15 December 2026
+
+- The existing route uses database-backed department and doctor filters, name and specialty search, real listing counts, profile details, and the existing appointment request flow. Experience controls and details were removed from the public directory. The React implementation is in publicCare.tsx and doctorDirectoryPublic.css.
+- Migration 0035 adds opt-in public directory publication for active facility doctors. Authorized staff can publish from the profile editor. The public facility and department allowlist remain installation settings, and department membership uses the existing clinic-hours assignment. Unpublished and out-of-facility profiles are excluded. The local ignored configuration enables the existing synthetic facility and one existing local demo profile for verification.
+- Edge exercised eight departments, selector reset, name and specialty search, combined filters, department cards, clear, empty, retry, and profile navigation at 390, 820, and 1440 px. Booking preselected the doctor and department, and synthetic appointment request #1 was verified in PostgreSQL awaiting reception confirmation. The local profile has no photo or public opening.
+- Docker frontend build, Django system checks, migration drift check, and all 79 PostgreSQL-backed Django tests passed. The video-request test isolates its public department configuration and throttle identity.
+- The public results now group published doctor cards under their recorded facility departments, show filtered counts, and list departments with published doctors first. The local database still has one published doctor under General Medicine. No external doctor data was added.
+- The local synthetic facility now has all 28 requested public departments with one fictional profile per department. Existing internal department records remain in PostgreSQL. Demo profiles are labelled publicly and generated accounts have unusable passwords. Public demo listings explicitly flagged for publication are restricted to the named synthetic facility without enabling demo OTP. Clear filters on a department deep link now returns to the unfiltered directory, and the directory no longer inherits the last appointment's department selection.
+- The Docker frontend build and nine Django directory and appointment tests passed. Edge matched the published doctor to each of the 28 department selections and verified a full reset from both the directory and a department deep link.
+- Removed the free-text field and Search button from Our Doctors at the user's request. The frontend build passed and local Edge verified all 28 department mappings and both Clear filters paths with the search removed.
+- Selecting a department with one published doctor now selects that doctor automatically. Departments with multiple doctors show their matching roster and allow manual selection. Selecting a doctor directly also focuses the results. The filtered view hides the department browse tiles and generic booking prompt while keeping the reset and matching profile actions.
+- Docker frontend build and Edge verification passed for ENT auto-selection through both the dropdown and department card, direct doctor selection, hidden unrelated cards and Clear filters.
+
+## Website lab requests in staff CRM
+
+- Added Front Desk → Lab Requests for reception staff. It uses the existing facility-scoped API, offers a refresh, and supports audited confirmation, callback, decline, completion and cancellation actions. Clinical orders remain in Lab & Radiology.
+- The local synthetic facility initially had no saved guest lab requests. Enabled its demo lab catalogue separately from demo OTP using the ignored local configuration. The production example defaults the catalogue flag off.
+- The Docker frontend build passed. Edge submitted a synthetic Urine routine request from the public website and verified request #1 as Pending in the reception queue.
+
+## Website appointment requests in staff CRM
+
+- The local database contained three pending website appointment enquiries. Website requests are now shown above the reception appointment schedule, with a request reference and requested visit details. Reception can register a new patient or book an existing patient through the existing enquiry-linked workflow.
+- The facility-scoped Enquiries API filters using the original appointment request audit event and excludes closed and already booked requests. The confirmed schedule still contains booked visits.
+- Docker frontend build, nine Django tests and Edge verification passed. The browser showed the pending website requests and opened the existing-patient booking form for a selected enquiry.
+
+## Homepage doctor and services layout
+
+- Find Your Doctor uses a full-width row of up to four published profiles with department, specialty, profile and booking links. Real published photos take priority and cards use initials where photos are missing. The local demo profiles have no photos.
+- Healthcare Services now sits immediately below the doctor row. Removed the homepage Medical Specialties panel and directed department links to the existing doctor directory.
+- Docker frontend build and Edge checks passed at 1440, 820 and 390 px. Verified the six services below the doctor row, no Medical Specialties panel, and working doctor profile and appointment links.
+- The homepage now alternates the dark video hero, light doctor directory and shortcuts, navy Healthcare Services, light hospital information and configured stories, then navy FAQ and contact. The hero video source and controls were untouched.
+- Docker frontend build and local Edge passed. Verified original video playback, section order and widths at 1440, 820 and 390 px, FAQ expansion, and the Lab Tests link.
+- The FAQ and Contact band above the footer is light blue with white cards and dark text. The two floating links inside the video hero were removed. Website, patient portal and CRM typography share the existing locally bundled Poppins weights.
+- Frontend build and Edge checks passed for Poppins on the homepage and signed-in CRM, FAQ answer visibility, hero video playback and layout at 1440, 820 and 390 px.
+
+## Medical reports access and styling
+
+- Removed the Departments link from the header menu. The report access cards and released report cards use locally bundled Poppins and the requested rgba(0, 0, 0, 0.24) 0px 3px 8px shadow.
+- The public reports page links to authenticated Patient Portal Medical Reports and indicates when SMS verification is unavailable. The laboratory screen identifies when a released result is available to the patient. Existing reviewer release and record-ownership checks remain in effect.
+- Twenty-six Django tests passed, including staff release, report visibility after verification, authorized downloads, and cross-patient denial. Local SMS delivery is unconfigured.
+- Docker frontend build and Edge checks passed for the header, exact card shadow, loaded Poppins, responsive widths and the patient sign-in link from the reports page.
+
+## Lab Tests search and prescription intake
+
+- Lab Tests now searches test names, codes and categories as the user types. Searching resets the category filter and displays only matching cards. Clear search restores the catalogue for the active collection mode.
+- Prescription callbacks keep their own checkout mode, so an empty cart cannot switch the form into a disabled test booking. Test bookings keep the centre and home selection. The catalogue, request and checkout cards use the requested shadow.
+- Docker frontend build and nine Django lab tests passed. Edge verified matching-only search, clearing, exact computed shadow and JPEG callback submission. The staff API listed synthetic callback #3 and served its authorized JPEG download.
+- The Lab Tests catalogue keeps its grid columns when filtering and caps card width at 380 px, so a single Urine result stays compact. Docker frontend build and Edge checks confirmed matching filtered and unfiltered card widths and the requested shadow on desktop, tablet and mobile.
+
+## Video consultation department filters and availability
+
+- Replaced the specialty tile wall with a department dropdown and doctor search. The directory shows three initial doctor cards, links to profiles, and opens the video request form with the selected doctor and department.
+- The form filters doctors using the configured facility department assignment. Public clinic openings can be requested after server verification. Private or unpublished schedules remain unavailable to the browser. Video requests remain reception enquiries pending confirmation, since there is no video-specific roster or instant reservation.
+- Docker frontend build and ten Django tests passed, including rejecting a mismatched department and an off-schedule time. Edge verified filtering, opening an ENT profile, Cardiology-only doctor choices and saving synthetic reception enquiry #5.
+
+## Compact public doctor cards
+
+- The directory puts doctors in a compact responsive grid ordered by department and doctor name. Each card has a small portrait or initials, name, specialty and assigned department. Department tiles remain available under Browse by department, collapsed initially. Profile and booking actions retain the selected doctor.
+- Docker frontend build and local Edge checks passed for all 28 labels, three viewport widths, ENT filtering, profile navigation and appointment handoff.
+- Removed the expandable Browse by department tile section at the user's request. The Department and Doctor dropdowns remain the directory filters.
+- Docker frontend build and Edge verified that the section is absent and the ENT dropdown, profile and booking links still work.
+
+## Contact form and report sign-in
+
+- Public Contact Us links open a browser-native modal. The form prepares an email draft when a hospital email is configured and downloads a text draft otherwise. It makes no API request and stores nothing in the application database.
+- Removed OTP from the public Lab Reports screen and kept the authenticated Patient Portal link. Removed the Why use CareOS homepage card and kept the About Us content in the footer.
+- Frontend build and Edge checks passed. Header and footer opened the contact modal, the synthetic text draft downloaded without a fetch request, and Lab Reports retained its sign-in link without loading the OTP endpoint.
+- Staff navigation now links to the same public Contact Us popup in a new tab. Removed Consent and signatures from the staff module registry and Operations tools list. Existing consent records remain in the database.
+- Docker frontend build and signed-in Edge checks passed for the staff Contact Us link, direct popup route, and removed navigation entry.
+- The user then requested shared persistence. The website now saves Contact Us submissions in CareOS PostgreSQL through a same-origin, CSRF-protected action, without an external provider. Reception and facility admins view facility-scoped records under Front Desk → Contact Us. Migration 0036 adds message storage and the staff inbox retains a link to the public form. Previously downloaded drafts were never submitted.
+- Docker frontend build, migration drift check, and 11 Django tests passed. Edge submitted synthetic message #1 and verified it in the authorized staff inbox after refresh.

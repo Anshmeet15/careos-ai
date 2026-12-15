@@ -28,7 +28,8 @@ class ProfileForm(serializers.ModelSerializer):
 
     class Meta:
         model = DoctorProfile
-        fields = ("display_name", "specialty", "subspecialty", "credentials", "bio", "assistant_id", "experience_years", "photo")
+        fields = ("display_name", "specialty", "subspecialty", "credentials", "bio", "assistant_id",
+                  "experience_years", "photo", "public_directory")
 
 
 class MessageForm(serializers.Serializer):
@@ -75,6 +76,8 @@ def directory(request, organization_id, facility_id):
 def profile(request, organization_id, facility_id, doctor_id):
     facility, _ = facility_scope(request.user, organization_id, facility_id, allowed_roles={Role.ADMIN})
     values = clean(ProfileForm, request.data)
+    if "public_directory" not in request.data:
+        values.pop("public_directory", None)
     if values.get("assistant_id"):
         get_object_or_404(assistants_at(facility), user_id=values["assistant_id"])
     upload = values.pop("photo", None)
@@ -84,6 +87,10 @@ def profile(request, organization_id, facility_id, doctor_id):
         with transaction.atomic():
             doctor = get_object_or_404(doctors_at(facility).select_for_update(of=("self",)), user_id=doctor_id)
             current = getattr(doctor, "doctorprofile", None)
+            published = values.get("public_directory", getattr(current, "public_directory", False))
+            display_name = values.get("display_name", getattr(current, "display_name", ""))
+            if published and not display_name:
+                raise ValidationError({"display_name": "Enter the doctor's public name before publishing."})
             if image:
                 content, ext, _ = image
                 new_path = default_storage.save(f"doctor-portraits/{uuid4().hex}.{ext}", ContentFile(content))

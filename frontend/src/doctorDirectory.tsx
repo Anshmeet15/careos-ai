@@ -7,7 +7,7 @@ import { Data, Form, type Props } from "./workflow";
 type Doctor = {
   id: number; name: string; display_name: string; specialty: string; credentials: string; bio: string;
   assistant_id?: number | null; has_assistant: boolean;
-  photo: string | null; demo: boolean; subspecialty: string; experience_years: number | null;
+  photo: string | null; demo: boolean; subspecialty: string; experience_years: number | null; public_directory: boolean;
 };
 type Directory = { doctors: Doctor[]; assistants: Record<string, string> };
 type Thread = { id: number; doctor: string; other?: string };
@@ -195,6 +195,7 @@ export function DoctorDirectory({ scope, roles, open }: Pick<Props, "scope" | "r
           <Form label="Save doctor profile" submit={async (data) => {
             const photo = data.get("photo");
             if (!(photo instanceof File) || !photo.size) data.delete("photo");
+            data.set("public_directory", String(data.has("public_directory")));
             await post(scope + `doctor-directory/${edit.id}/profile/`, data);
             setEdit(undefined);
             setNotice("Doctor profile saved.");
@@ -208,6 +209,7 @@ export function DoctorDirectory({ scope, roles, open }: Pick<Props, "scope" | "r
             <label>Profile photo (PNG or JPEG)<input type="file" name="photo" accept="image/png,image/jpeg" /></label>
             <label>Credentials<input name="credentials" defaultValue={edit.credentials} maxLength={150} /></label>
             <label>About the doctor<textarea name="bio" defaultValue={edit.bio} maxLength={1000} /></label>
+            <label><input type="checkbox" name="public_directory" defaultChecked={edit.public_directory} /> Publish name, photo, specialty, credentials and bio on the public directory</label>
             <label>Consultation assistant<select name="assistant_id" defaultValue={edit.assistant_id ?? ""}>
               <option value="">No assistant assigned</option>
               {Object.entries(assistants).map(([id, name]) => <option key={id} value={id}>{name}</option>)}

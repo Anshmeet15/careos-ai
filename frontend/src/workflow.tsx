@@ -16,7 +16,7 @@ import { HospitalProfileEditor } from "./hospitalProfile";
 import { FollowUps } from "./followups";
 import { Documents } from "./documents";
 
-export type ClinicPage = "purchasing" | "international" | "equipment" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review";
+export type ClinicPage = "contact-messages" | "lab-requests" | "ambulance" | "purchasing" | "international" | "equipment" | "consent" | "transport" | "kiosk" | "opd-display" | "handover" | "housekeeping" | "our-doctors" | "dashboard" | "patients" | "appointments" | "queue" | "doctor" | "review" | "billing" | "setup" | "audit" | "documents" | "laboratory" | "pharmacy" | "inventory" | "inpatient" | "insurance" | "reports" | "followups" | "enquiries" | "communications" | "campaigns" | "referrals" | "feedback" | "care-review";
 export type Visit = { id: number; patient: string; patient_id: number; department: string; doctor: string; scheduled_at: string; status: string; walk_in: boolean; checked_in_at: string | null };
 export type Patient = { id: number; name: string; birth_date: string; phone?: string };
 type Department = { id: number; name: string };
@@ -501,7 +501,10 @@ export function ClinicFlow(props: Props) {
     case "referrals": return <Referrals {...props} />;
     case "feedback": return <PatientFeedback {...props} />;
     case "care-review": return <CareReviewDesk {...props} />;
-    case "appointments": return <AppointmentDesk {...props} />;
+    case "appointments": return <>
+      {!props.intent && props.roles.includes("reception") && <Enquiries {...props} websiteAppointments />}
+      <AppointmentDesk {...props} />
+    </>;
     case "doctor":
     case "review": return <VisitDesk {...props} />;
     case "billing": return <><VisitDesk {...props} /><EncounterBilling {...props} /></>;

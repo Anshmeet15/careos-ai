@@ -25,9 +25,10 @@ function Summary({ row }: { row: Booking }) {
   </div>;
 }
 
-export function LabTests({ facility, contacts }: {
+export function LabTests({ facility, contacts, initialMode = "centre" }: {
   facility: string;
   contacts: Partial<ToolsData["contacts"]>;
+  initialMode?: "centre" | "home";
 }) {
   const [revision, refresh] = useState(0);
   const resource = useResource<Catalogue>(path, revision);
@@ -35,7 +36,7 @@ export function LabTests({ facility, contacts }: {
   const [filter, setFilter] = useState("All");
   const [query, search] = useState("");
   const [cart, setCart] = useState<Product[]>([]);
-  const [mode, setMode] = useState<Mode>("centre");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,6 +59,11 @@ export function LabTests({ facility, contacts }: {
     if (busy) return;
     const data = new FormData(event?.currentTarget);
     if (!cancel) {
+      const prescription = data.get("prescription");
+      if (prescription instanceof File && prescription.size > 8 * 1024 * 1024) {
+        setError("Choose a PNG or JPEG prescription no larger than 8 MiB.");
+        return;
+      }
       data.set("mode", mode);
       for (const item of cart) data.append("codes", item.code);
       if (mode !== "callback") data.set("preferred", data.get("preferred") + ":00+05:30");
@@ -79,11 +85,15 @@ export function LabTests({ facility, contacts }: {
     }
   }
   return <Data state={resource}>{({ catalogue, requests = [], phone }) => {
+    const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const list = catalogue.filter(item => (mode !== "home" || item.home) && (filter === "All" || item.category === filter) &&
-      [item.name, item.includes, item.code, item.category].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+      terms.every(term => [item.name, item.code, item.category].join(" ").toLowerCase().includes(term)));
     return <div className="lab-shop">
       <div className="lab-actions">
-        <button aria-pressed={view === "browse"} onClick={() => { setView("browse"); setError(""); setNotice(""); }}>Find tests</button>
+        <button aria-pressed={view === "browse"} onClick={() => {
+          if (mode === "callback") setMode(home ? initialMode : "centre");
+          setView("browse"); setError(""); setNotice("");
+        }}>Find tests</button>
         <button aria-pressed={view === "history"} onClick={() => { setView("history"); refresh(n => n + 1); setError(""); setNotice(""); }}>My requests</button>
         <button aria-pressed={view === "reports"} onClick={() => {
                 setView("reports");
@@ -114,11 +124,16 @@ export function LabTests({ facility, contacts }: {
               <button aria-pressed={mode === "home"} disabled={!home} onClick={() => { setMode("home"); setFilter("All"); }}>Home collection</button>
               {!home && <small>Remove imaging tests to choose home collection.</small>}
             </div>
-            <input type="search" aria-label="Search tests and packages" placeholder="Search tests and packages, e.g. CBC" value={query} onChange={e => search(e.target.value)} />
+            <div className="lab-search">
+              <input type="search" aria-label="Search tests and packages" placeholder="Search tests and packages, e.g. CBC" value={query}
+                onChange={e => { search(e.target.value); setFilter("All"); }} />
+              {query && <button type="button" onClick={() => { search(""); setFilter("All"); }}>Clear search</button>}
+            </div>
             <div className="lab-actions">
               {["All", ...new Set(catalogue.filter(item => mode !== "home" || item.home).map(item => item.category))].map(category =>
                 <button key={category} aria-pressed={category === filter} onClick={() => setFilter(category)}>{category}</button>)}
             </div>
+            {terms.length > 0 && <p role="status">{list.length} matching {list.length === 1 ? "test" : "tests"}</p>}
             <div className="lab-list">
               {list.map(item => <article key={item.code}>
                 <small>{item.category} · {item.home ? "Home or centre" : "Centre only"}</small>
@@ -132,21 +147,27 @@ export function LabTests({ facility, contacts }: {
             {!list.length && <p>No matching tests. Try another search or request a callback.</p>}
             {!!cart.length && <button className="lab-primary" onClick={() => checkout(mode === "home" ? mode : "centre")}>Review cart · {money(total)}</button>}
           </> : <p>Online prices are unavailable. Request a callback to enquire about tests.</p>}
-        </> : <form onSubmit={e => send(e)}>
-          <h3>Review your request</h3>
+        </> : <form className="lab-checkout" onSubmit={e => send(e)}>
+          <h3>{mode === "callback" ? "Request a lab callback" : "Review your request"}</h3>
           {cart.map(item => <article key={item.code}>{item.name} · {money(item.price)}
             <button type="button" onClick={() => toggle(item)}>Remove</button></article>)}
           {!!cart.length && <b>Estimated total · {money(total)}</b>}
-          <label>Service<select value={mode} onChange={e => setMode(e.target.value as Mode)}>
-            {Object.entries(modes).map(([key, name]) => <option key={key} value={key} disabled={key === "home" && !home}>{name}</option>)}
-          </select></label>
+          {mode !== "callback" && <label>Service<select value={mode} onChange={e => setMode(e.target.value as Mode)}>
+            <option value="centre">{modes.centre}</option>
+            <option value="home" disabled={!home}>{modes.home}</option>
+          </select></label>}
           {!home && <small>Imaging requires a centre visit.</small>}
           {mode !== "callback" && <label>Preferred date and time (IST)<input type="datetime-local" name="preferred" required /></label>}
           {mode === "home" && <label>Collection address with PIN code<textarea name="address" maxLength={300} required /></label>}
           <label>Patient name<input name="name" maxLength={150} required /></label>
-          <label>Contact number<input name="phone" type="tel" defaultValue={phone} required maxLength={16} /></label>
+          <label>Contact number<input name="phone" type="tel" defaultValue={phone} required maxLength={16}
+            pattern="[+]?[0-9]{7,15}" title="Enter 7 to 15 digits, optionally starting with +" /></label>
           <label>Prescription (optional, JPEG or PNG up to 8 MiB)<input name="prescription" type="file" accept="image/png,image/jpeg" /></label>
           <p>Reception will review your request. No payment will be taken here.</p>
+          <button type="button" disabled={busy} onClick={() => {
+            setView("browse"); setError("");
+            if (mode === "callback") setMode(home ? initialMode : "centre");
+          }}>Back to tests</button>
           <button className="lab-primary" disabled={busy || (!cart.length && mode !== "callback")}>{busy ? "Sending…" : "Send request"}</button>
         </form>}
       </>}

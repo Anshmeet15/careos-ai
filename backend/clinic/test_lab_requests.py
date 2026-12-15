@@ -12,7 +12,7 @@ from .access import grant_role
 from .models import AuditEvent, Facility, LabRequest, Organization, Patient, PatientPortalAccount, RoleAssignment
 
 
-@override_settings(DEMO_OTP=True)
+@override_settings(DEMO_OTP=True, DEMO_LAB_CATALOGUE=False)
 class LabRequestTests(TestCase):
     url = "/api/v1/patient-portal/lab-requests/"
 
@@ -102,10 +102,11 @@ class LabRequestTests(TestCase):
         client.force_login(self.user)
         self.assertEqual(client.post(self.url, self.data).status_code, 403)
 
+    @override_settings(DEMO_OTP=False, DEMO_LAB_CATALOGUE=True)
     def test_guest_session_isolation(self):
         url = "/api/v1/hospital/lab-requests/"
         guest = APIClient(enforce_csrf_checks=True)
-        data = {**self.data, "name": "Synthetic Guest"}
+        data = {**self.data, "name": "Synthetic Guest", "codes": ["urine"]}
         self.assertEqual(guest.post(url, data).status_code, 403)
         token = guest.get("/api/v1/auth/session/").json()["csrfToken"]
         response = guest.post(url, data, HTTP_X_CSRFTOKEN=token)
@@ -113,6 +114,10 @@ class LabRequestTests(TestCase):
         pk = response.json()["id"]
         self.assertIsNone(LabRequest.objects.get(pk=pk).patient_id)
         self.assertEqual(guest.get(url).json()["requests"][0]["id"], pk)
+        staff = APIClient()
+        staff.force_login(self.staff)
+        row = next(row for row in staff.get(self.desk).json() if row["id"] == pk)
+        self.assertEqual(row["items"][0]["code"], "urine")
         other = APIClient()
         self.assertEqual(other.get(url).json()["requests"], [])
         self.assertEqual(other.post(f"{url}{pk}/cancel/").status_code, 404)
@@ -123,8 +128,14 @@ class LabRequestTests(TestCase):
         data = dict(name="Synthetic Guest", phone="9000000001", preferred=self.data["preferred"])
         guest = APIClient()
         self.assertEqual(guest.post(url, {**data, "doctor": 999}).status_code, 404)
-        self.assertEqual(guest.post(url, data).status_code, 201)
+        response = guest.post(url, data)
+        self.assertEqual(response.status_code, 201)
         self.assertIsNone(guest.get("/api/v1/auth/session/").json()["username"])
+        staff = APIClient()
+        staff.force_login(self.staff)
+        path = self.desk.replace("lab-requests/", "enquiries/?view=website-appointments")
+        self.assertEqual([row["id"] for row in staff.get(path).json()], [response.json()["id"]])
+        self.assertEqual(self.client.get(path).status_code, 403)
 
     def test_guest_doctors_only_include_active_local_demo_profiles(self):
         from .models import DoctorProfile
@@ -164,11 +175,12 @@ class LabRequestTests(TestCase):
         doctor.save()
         self.assertEqual(guest.get(url).json(), [])
 
+    @override_settings(PUBLIC_DEPARTMENTS=[])
     def test_video_request(self):
         from .models import Department, Enquiry
         url = "/api/v1/hospital/appointments/"
         data = dict(mode="video", name="Synthetic caller", phone="9000000001", specialty="General Medicine")
-        guest = APIClient(enforce_csrf_checks=True)
+        guest = APIClient(enforce_csrf_checks=True, REMOTE_ADDR="192.0.2.17")
         self.assertEqual(guest.post(url, data).status_code, 403)
         token = guest.get("/api/v1/auth/session/").json()["csrfToken"]
         Department.objects.create(facility=self.facility, name=data["specialty"])
@@ -183,4 +195,54 @@ class LabRequestTests(TestCase):
         self.assertIn("Video consultation request · First available", rows[0].notes)
         self.assertIn("IST", rows[1].notes)
         self.assertEqual(AuditEvent.objects.filter(action="video_consult.requested").count(), 2)
+
+    def test_video_department_and_public_opening(self):
+        from .availability import openings
+        from .models import ClinicHours, Department, DoctorProfile
+        unit = Department.objects.create(facility=self.facility, name="Synthetic Cardiology")
+        other = Department.objects.create(facility=self.facility, name="Synthetic Neurology")
+        doctor = get_user_model().objects.create_user(username="video-doctor-test")
+        assignment = grant_role(user=doctor, facility=self.facility, role=RoleAssignment.Role.DOCTOR)
+        profile = DoctorProfile.objects.create(assignment=assignment, display_name="Test doctor", public_directory=True)
+        hours = ClinicHours.objects.create(assignment=assignment, department=unit, minutes=30,
+                                           weekly=["09:00-12:00"] * 7)
+        url = "/api/v1/hospital/appointments/"
+        data = {"mode": "video", "name": "Synthetic patient", "phone": "2025550134", "doctor": profile.pk}
+        guest = APIClient(REMOTE_ADDR="192.0.2.18")
+        at = openings(hours)[0]
+        with self.settings(PUBLIC_DEPARTMENTS=[unit.name, other.name]):
+            self.assertEqual(guest.post(url, {**data, "department": other.pk}).status_code, 404)
+            self.assertEqual(guest.post(url, {**data, "department": unit.pk,
+                                             "preferred": at + timedelta(minutes=1)}).status_code, 409)
+            self.assertEqual(guest.post(url, {**data, "department": unit.pk, "preferred": at}).status_code, 201)
+
+    @override_settings(DEMO_OTP=False)
+    def test_public_directory_requires_explicit_facility_publication(self):
+        from .models import ClinicHours, Department, DoctorProfile
+        user = get_user_model().objects.create_user(username="private-clinician")
+        assignment = grant_role(user=user, facility=self.facility, role=RoleAssignment.Role.DOCTOR)
+        profile = DoctorProfile.objects.create(assignment=assignment, display_name="Publishing test clinician",
+                                               specialty="General", bio="Approved public description")
+        unit = Department.objects.create(facility=self.facility, name="General")
+        ClinicHours.objects.create(assignment=assignment, department=unit, location="Private room", minutes=30,
+                                   weekly=["09:00-12:00"] * 7, staff_only=True)
+        guest = APIClient()
+        url = "/api/v1/hospital/appointments/"
+        with self.settings(PUBLIC_DEPARTMENTS=[unit.name]):
+            self.assertEqual(guest.get(url).json(), [])
+            profile.public_directory = True
+            profile.save(update_fields=["public_directory"])
+            data = guest.get(url).json()
+            self.assertEqual([(row["id"], row["department"], row["bio"]) for row in data],
+                             [(profile.pk, unit.pk, profile.bio)])
+            self.assertNotIn("next_opening", data[0])
+            self.assertNotIn("Private room", str(data))
+            with self.settings(PUBLIC_DEPARTMENTS=[]):
+                self.assertNotIn("department", guest.get(url).json()[0])
+            other = Facility.objects.create(organization=self.facility.organization, name="Other")
+            with self.settings(PATIENT_PORTAL_FACILITY_ID=other.pk):
+                self.assertEqual(guest.get(url).json(), [])
+            profile.public_directory = False
+            profile.save(update_fields=["public_directory"])
+            self.assertEqual(guest.get(url).json(), [])
         self.assertIsNone(guest.get("/api/v1/auth/session/").json()["username"])

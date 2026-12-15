@@ -50,6 +50,10 @@ def mobile(value):
 def demo_facility():
     if not settings.DEMO_OTP:
         return None
+    return synthetic_facility()
+
+
+def synthetic_facility():
     return Facility.objects.filter(pk=settings.PATIENT_PORTAL_FACILITY_ID,
                                    organization__name="Synthetic Demo Hospital",
                                    name="Demo Main Facility").first()

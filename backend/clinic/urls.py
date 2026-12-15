@@ -1,11 +1,17 @@
 from django.urls import path
 
-from . import longitudinal, demo_otp, lab_requests, public_hospital, report_access, surgery_enquiries
+from . import ambulance, contact, longitudinal, demo_otp, lab_requests, public_hospital, report_access, surgery_enquiries
 from . import automation, clinical_operations, communications, doctor_directory, documents, engagement, enquiries, finance, followups, front_desk, hospital_profile, inpatient, insurance, integrations, inventory, kiosk, laboratory, patient_portal, pharmacy, reports, shift_operations, support_operations, views, workflow
 
 scope = "organizations/<int:organization_id>/facilities/<int:facility_id>/"
 
 urlpatterns = [
+    path("hospital/contact/", contact.submit),
+    path(scope + "contact-messages/", contact.inbox),
+    path("hospital/ambulance/", ambulance.intake),
+    path("hospital/ambulance/status/", ambulance.tracking),
+    path(scope + "ambulance/", ambulance.desk),
+    path(scope + "ambulance/<uuid:reference>/", ambulance.update),
     path("chart/", longitudinal.chart),
     path("chart/activate/", longitudinal.activate),
     path("chart/callback/", longitudinal.callback),

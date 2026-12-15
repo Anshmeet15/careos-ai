@@ -17,7 +17,7 @@ const drawings: Record<string, string> = {
   "Vascular surgery": "M3 11C-1 2 9 1 12 7c3-6 13-5 9 4L12 21ZM2 12h6l2-3 3 6 2-3h7",
 };
 
-export function Surgeries({ phone }: { phone?: string }) {
+export function Surgeries({ phone, onlineRequests }: { phone?: string; onlineRequests: boolean }) {
   const { value, error } = useResource<Options>(endpoint);
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
@@ -43,7 +43,7 @@ export function Surgeries({ phone }: { phone?: string }) {
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !onlineRequests) return;
     const data = new FormData(e.currentTarget);
     setBusy(true);
     setFailure("");
@@ -65,7 +65,7 @@ export function Surgeries({ phone }: { phone?: string }) {
         <div className="care-photo" aria-hidden="true" />
       </div>
       <div className="surgery-form" ref={form}>
-        {error ? <p role="alert">Callback requests are unavailable. <a href="#portal-contact">Contact reception</a></p> :
+        {error || !onlineRequests ? <p role="status">Online callbacks are currently unavailable. <a href="#portal-contact">Hospital contact details</a></p> :
           !value ? <p role="status">Loading procedures…</p> : receipt ? <div role="status">
             <h2>Callback requested</h2>
             <p>Reference #{receipt} · {procedure || value.unsure}</p>

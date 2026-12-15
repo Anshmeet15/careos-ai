@@ -60,7 +60,8 @@ def audit(patient, action, subject):
 def verify(request):
     demo = local_demo(request)
     if request.method == "GET":
-        return Response({"sample": SAMPLE_PHONE if demo and registered(SAMPLE_PHONE, demo) else ""})
+        return Response({"sample": SAMPLE_PHONE if demo and registered(SAMPLE_PHONE, demo) else "",
+                         "otp_available": bool(demo or settings.REPORT_SMS_SENDER)})
     if not isinstance(request.data, dict):
         raise serializers.ValidationError("Invalid request.")
     previous = request.session.get("report_challenge")

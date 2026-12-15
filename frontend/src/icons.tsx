@@ -1,4 +1,5 @@
 ﻿const paths = {
+  ambulance: "M2 7h13v11H2zM15 10h4l3 4v4h-7M6 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM8 9v6m-3-3h6M7 7V4h4v3",
   video: "M3 5h12v14H3zM15 10l7-4v12l-7-4",
   menu: "M4 5h16v14H4zM9 5v14",
   home: "M3 11l9-8 9 8M5 10v11h5v-6h4v6h5V10",

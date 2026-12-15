@@ -29,11 +29,14 @@ type Module = {
 
 export const crmGroups: { label: string; modules: readonly Module[] }[] = [
   { label: "Front Desk", modules: [
+    { page: "ambulance", label: "Emergency Requests", icon: "bell", roles: ["admin", "reception"] },
     { page: "dashboard", label: "Dashboard", icon: "bars" },
     { page: "patients", label: "Patients", icon: "people", roles: ["reception"] },
     { page: "appointments", label: "Appointments", icon: "calendar", roles: ["reception"] },
     { page: "queue", label: "OPD Queue", icon: "people", roles: ["reception", "doctor", "clinician_reviewer"] },
     { page: "enquiries", label: "Enquiries", icon: "file", roles: ["reception"] },
+    { page: "lab-requests", label: "Lab Requests", icon: "lab", roles: ["reception"] },
+    { page: "contact-messages", label: "Contact Us", icon: "file", roles: ["reception", "admin"] },
     { page: "followups", label: "Follow-ups", icon: "calendar", roles: [] },
   ] },
   { label: "Finance", modules: [
@@ -63,7 +66,6 @@ export const crmGroups: { label: string; modules: readonly Module[] }[] = [
     { page: "handover", label: "Shift handover", icon: "file", roles: ["admin", "reception", "inpatient", "doctor", "clinician_reviewer"] },
     { page: "housekeeping", label: "Bed turnover", icon: "bed", roles: ["admin", "inpatient", "housekeeping"] },
     { page: "equipment", label: "Equipment maintenance", icon: "box", roles: [] },
-    { page: "consent", label: "Consent and signatures", icon: "file", roles: ["admin", "consent", "doctor", "clinician_reviewer"] },
     { page: "transport", label: "Patient transport", icon: "bed", roles: ["admin", "inpatient", "reception", "transport"] },
     { page: "purchasing", label: "Vendors and purchasing", icon: "billing", roles: ["admin", "inventory"] },
     { page: "international", label: "International patient desk", icon: "people", roles: ["admin", "international"] },

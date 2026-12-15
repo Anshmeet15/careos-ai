@@ -100,5 +100,10 @@ PUBLIC_DEPARTMENTS = [name.strip() for name in os.getenv("PUBLIC_DEPARTMENTS", "
 PUBLIC_HOSPITAL_PROFILE = os.getenv("PUBLIC_HOSPITAL_PROFILE") == "true"
 # Local synthetic demos only. No codes are sent to a phone or email provider.
 DEMO_OTP = not ON_VERCEL and os.getenv("CAREOS_DEMO_OTP") == "true"
+DEMO_LAB_CATALOGUE = not ON_VERCEL and os.getenv("CAREOS_DEMO_LAB_CATALOGUE") == "true"
 # Dotted path to an approved server-side callable accepting (E.164 number, OTP).
 REPORT_SMS_SENDER = os.getenv("CAREOS_REPORT_SMS_SENDER", "")
+
+# Enable ambulance intake only for a facility with a staffed dispatch process.
+AMBULANCE_FACILITY_ID = os.getenv("CAREOS_AMBULANCE_FACILITY_ID") or None
+AMBULANCE_SUPPORT_24H = os.getenv("CAREOS_AMBULANCE_SUPPORT_24H") == "true"

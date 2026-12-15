@@ -1,0 +1,28 @@
+.lab-report-access {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: clamp(1rem, 3vw, 1.75rem);
+  align-items: start;
+  margin-block: 1.25rem;
+  font-family: var(--body-font);
+}
+.lab-report-access > .lab-report-signin { max-width: 620px; }
+.lab-report-card, .pc .lab-report-card {
+  background: #fff;
+  border: 1px solid #dce7f6;
+  border-radius: 16px;
+  box-shadow: rgba(0, 0, 0, 0.24) 0px 3px 8px;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  overflow-wrap: anywhere;
+}
+.lab-report-card + .lab-report-card { margin-top: 1rem; }
+.lab-report-access > .lab-report-card { margin-top: 0; }
+.lab-report-signin {
+  display: grid;
+  gap: .8rem;
+  justify-items: start;
+}
+.lab-report-access :is(h2, h3, p) { margin: 0; }
+.lab-report-access p { color: #405574; }
+.lab-report-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #eaf2ff; color: #1d4ed8; }
+.lab-report-card .clinical-note { white-space: pre-wrap; font-family: inherit; }

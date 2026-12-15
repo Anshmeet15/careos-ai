@@ -99,6 +99,7 @@ class DoctorProfile(models.Model):
     experience_years = models.PositiveSmallIntegerField(null=True, blank=True)
     photo = models.FileField(upload_to="doctor-portraits/", max_length=140, blank=True)
     demo = models.BooleanField(default=False)
+    public_directory = models.BooleanField(default=False)
     assistant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
 
 
@@ -118,6 +119,18 @@ class ConsultationMessage(models.Model):
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     text = models.TextField(max_length=1000)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ContactMessage(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
+    request_key = models.UUIDField()
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    message = models.TextField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["facility", "request_key"], name="unique_facility_contact_request")]
 
 
 class AuditEvent(models.Model):
@@ -442,3 +455,36 @@ class PortalRequest(models.Model):
     enquiry = models.OneToOneField(Enquiry, on_delete=models.PROTECT)
     doctor = models.ForeignKey(RoleAssignment, null=True, on_delete=models.PROTECT)
     message = models.CharField(max_length=600)
+
+
+class AmbulanceRequest(models.Model):
+    class Status(models.TextChoices):
+        RECEIVED = "received", "Request Received"
+        PENDING = "pending", "Pending Confirmation"
+        ASSIGNED = "assigned", "Ambulance Assigned"
+        DISPATCHED = "dispatched", "Ambulance Dispatched"
+        ARRIVED = "arrived", "Reached Pickup Location"
+        PICKED_UP = "picked_up", "Patient Picked Up"
+        UNAVAILABLE = "unavailable", "No Ambulance Available"
+
+    facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
+    reference = models.UUIDField(unique=True, editable=False)
+    tracking_digest = models.CharField(max_length=64, unique=True, editable=False)
+    name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=16)
+    alternate_phone = models.CharField(max_length=16, blank=True)
+    address = models.CharField(max_length=300)
+    locality = models.CharField(max_length=150)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    emergency_type = models.CharField(max_length=32)
+    notes = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.RECEIVED)
+    vehicle = models.CharField(max_length=24, blank=True)
+    driver = models.CharField(max_length=120, blank=True)
+    driver_phone = models.CharField(max_length=16, blank=True)
+    history = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["facility", "-created_at"])]

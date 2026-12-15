@@ -1,15 +1,3 @@
-@font-face {
-  font-family: Inter;
-  src: url("./fonts/inter.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Plus Jakarta Sans";
-  src: url("./fonts/jakarta.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-}
 :root {
   --paper: #fff;
   --text: #0b1b3f;
@@ -18,9 +6,7 @@
   --warning: #e9a23b;
   --danger: #e45b67;
   --blue-tint: #e6efff;
-  --body-font: Inter, system-ui, sans-serif;
-  --nav-font: var(--body-font);
-  --heading: "Plus Jakarta Sans", var(--body-font);
+  --heading: var(--body-font);
   --u: 8px;
   --gap: calc(3 * var(--u));
   --radius: 16px;
@@ -200,7 +186,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   position: relative;
   isolation: isolate;
   background: #0b1b3f;
-  padding: clamp(72px, 7vw, 124px) 0 116px;
+  padding: clamp(68px, 7vw, 112px) 0 clamp(88px, 9vw, 106px);
 }
 .care-hero video,
 .care-hero .film-still,
@@ -253,11 +239,9 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   justify-content: space-between;
   gap: 32px;
 }
-.hs .care-hero .eyebrow,
-.hs .care-hero .trust-line span:first-letter {
+.hs .care-hero .eyebrow {
   color: #ffb183;
 }
-.hs .care-hero .trust-line,
 .hs .care-hero p {
   color: #e2edf6;
 }
@@ -274,26 +258,17 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   background: white;
   color: var(--navy);
 }
-.hero-visual {
-  display: grid;
-  gap: 12px;
+.hs .care-hero .hs-btn.emergency-entry {
+  background: #b7182c;
+  color: white;
 }
-.hs .hero-visual a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  background: #fffffff2;
-  border-radius: 16px;
-  color: var(--primary);
-  box-shadow: var(--lift);
+.hs .care-hero .hs-btn.emergency-entry:hover {
+  background: #971123;
+  color: white;
 }
 @media (max-width: 900px) {
   .hero-layout {
     display: block;
-  }
-  .care-hero .hero-visual {
-    display: none;
   }
   .care-hero:after {
     background:
@@ -339,40 +314,12 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 .hs .hero-intro p {
   max-width: 520px;
   font-size: clamp(16px, 1.26vw, 19px);
-  line-height: 1.7;
-  margin: 24px 0 32px;
+  line-height: 1.55;
+  margin: 20px 0 26px;
 }
 .hero-intro .hs-row {
   gap: 12px;
 }
-.trust-line {
-  margin-top: 24px;
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-  color: #37586a;
-  font-size: 14px;
-  font-weight: 500;
-}
-.trust-line span:first-letter {
-  color: var(--primary);
-  font-weight: 800;
-}
-.hero-visual a:hover {
-  transform: translateY(-4px);
-}
-.hero-visual a span {
-  display: grid;
-  font-size: 13px;
-  color: var(--muted);
-  font-weight: 450;
-}
-.hero-visual a strong {
-  font-size: 15px;
-  color: var(--navy);
-  font-weight: 700;
-}
-.hero-visual svg,
 .visit-guide svg,
 .visit-panel aside > svg {
   padding: 10px;
@@ -388,7 +335,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
   align-items: center;
   gap: var(--gap);
   position: relative;
-  margin: -56px auto 36px;
+  margin: -46px auto 28px;
   padding: 24px 32px;
   box-shadow: var(--lift);
   border: 1px solid var(--line);
@@ -398,10 +345,7 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 }
 .hs .quick-care h2 {
   font-size: 23px;
-  margin: 0 0 6px;
-}
-.quick-care p {
-  font-size: 14px;
+  margin: 0;
 }
 .hs .quick-care .hs-discovery {
   width: 100%;
@@ -783,7 +727,6 @@ body :is(.hs, .pc, .live-shell, .entry) :is(button, a) {
 }
 @media (prefers-reduced-motion: no-preference) {
   .hero-intro,
-  .hero-visual,
   .visit-panel,
   .pc-intro {
     animation: care-enter 0.48s ease-out both;
@@ -1345,9 +1288,6 @@ body
   }
   .hs .quick-care {
     grid-template-columns: 1fr;
-    gap: 32px;
-  }
-  .hs .quick-care {
     gap: 16px;
     padding: 24px;
   }
@@ -1405,11 +1345,6 @@ body
   }
   .hs .hero-intro p {
     margin: 16px 0 24px;
-  }
-  .trust-line {
-    font-size: 13px;
-    gap: 8px 14px;
-    margin-top: 16px;
   }
   .hs .quick-care {
     padding: 20px;
