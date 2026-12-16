@@ -97,6 +97,27 @@
 .hs header nav {
   gap: clamp(14px, 1.6vw, 28px);
 }
+.hs .hs-brand-cluster {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.hs .hs-brand-cluster .emergency-entry {
+  min-height: 44px;
+  padding: 9px 14px;
+  gap: 7px;
+  border-radius: 8px;
+  background: #b42318;
+  border-color: #b42318;
+  color: white;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hs .hs-brand-cluster .emergency-entry:hover {
+  background: #912018;
+  border-color: #912018;
+}
 .hs header nav a,
 .hs header .hs-menu {
   color: var(--on-dark);
@@ -586,6 +607,20 @@
   .hs-bar {
     min-height: 66px;
     gap: 5px;
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .hs .hs-menu {
+    order: 2;
+    margin-left: auto;
+  }
+  .hs .hs-account {
+    order: 3;
+    width: 100%;
+    justify-content: stretch;
+  }
+  .hs .hs-account .hs-btn {
+    flex: 1;
   }
   .hs .hs-brand {
     font-size: 21px;
@@ -748,7 +783,5 @@
   flex-wrap: nowrap;
 }
 @media (max-width: 440px) {
-  .hs .hs-bar { flex-wrap: wrap; padding-block: 8px; }
-  .hs .hs-account { order: 3; width: 100%; }
-  .hs .hs-account .hs-btn { flex: 1; }
+  .hs .hs-account .hs-btn { min-width: 0; }
 }
