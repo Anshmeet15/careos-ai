@@ -3,7 +3,12 @@
   "regions": ["sin1"],
   "services": {
     "backend": { "root": "backend/", "entrypoint": "config.wsgi:application" },
-    "frontend": { "root": "frontend/", "runtime": "container", "entrypoint": "Dockerfile" }
+    "frontend": {
+      "root": "frontend/",
+      "framework": null,
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist"
+    }
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "backend" } },
