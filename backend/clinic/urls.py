@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import ambulance, contact, longitudinal, demo_otp, lab_requests, public_hospital, report_access, surgery_enquiries
+from . import ambulance, contact, longitudinal, demo_otp, lab_requests, public_hospital, report_access, surgery_enquiries, smart_notifications, smart_opd, smart_prescriptions
 from . import automation, clinical_operations, communications, doctor_directory, documents, engagement, enquiries, finance, followups, front_desk, hospital_profile, inpatient, insurance, integrations, inventory, kiosk, laboratory, patient_portal, pharmacy, reports, shift_operations, support_operations, views, workflow
 
 scope = "organizations/<int:organization_id>/facilities/<int:facility_id>/"
@@ -12,16 +12,23 @@ urlpatterns = [
     path("hospital/ambulance/status/", ambulance.tracking),
     path(scope + "ambulance/", ambulance.desk),
     path(scope + "ambulance/<uuid:reference>/", ambulance.update),
+    path(scope + "opd/automation/", smart_opd.desk),
     path("chart/", longitudinal.chart),
     path("chart/activate/", longitudinal.activate),
     path("chart/callback/", longitudinal.callback),
     path("chart/booking/", longitudinal.booking),
+    path("chart/appointment-requests/", longitudinal.request_appointment),
+    path("chart/live-opd/", smart_opd.my_queue),
+    path("chart/prescriptions/<int:visit_id>/pdf/", smart_prescriptions.download),
+    path("whatsapp/webhook/", smart_notifications.webhook),
     path("chart/files/<str:kind>/<int:pk>/", longitudinal.download),
     path(scope + "patients/<int:patient_id>/access/", longitudinal.access),
     path(scope + "appointments/<int:visit_id>/publish/", longitudinal.publish),
     path(scope + "archive-intake/", longitudinal.intake),
     path(scope + "appointments/<int:visit_id>/publish/<int:pk>/", longitudinal.review_file),
+    path(scope + "appointments/<int:visit_id>/prescriptions/<int:prescription_id>/draft/", pharmacy.prescription_draft),
     path(scope + "hours/", longitudinal.hours),
+    path(scope + "follow-ups/<int:followup_id>/reminder/", followups.reminder_change),
     path("hospital/surgeries/", surgery_enquiries.surgeries),
     path("hospital/report-otp/", report_access.verify),
     path("hospital/doctors/<int:pk>/photo/", public_hospital.doctor_photo),
@@ -29,6 +36,8 @@ urlpatterns = [
     path("hospital/lab-requests/", lab_requests.guest),
     path("hospital/lab-requests/<int:pk>/cancel/", lab_requests.guest_cancel),
     path("hospital/lab-catalogue/", lab_requests.public_catalogue),
+    path("hospital/reception-callback/", public_hospital.reception_callback),
+    path("hospital/doctors/<int:pk>/slots/", public_hospital.doctor_slots),
     path("patient-portal/lab-requests/", lab_requests.requests),
     path("patient-portal/lab-requests/<int:pk>/cancel/", lab_requests.cancel),
     path(scope + "lab-requests/", lab_requests.desk),

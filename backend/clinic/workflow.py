@@ -2,6 +2,7 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as PasswordError
@@ -18,7 +19,9 @@ from rest_framework.response import Response
 
 from .access import facility_scope, grant_role
 from .automation_queue import cancel_pending, schedule
-from .models import AuditEvent, Bill, Department, EncounterInvoice, Enquiry, Facility, Note, Patient, RoleAssignment, Visit, WorkflowRule
+from .smart_opd import assign_token, token_label
+from .smart_prescriptions import prescription_review, release
+from .models import AuditEvent, Bill, Department, EncounterInvoice, Enquiry, Facility, FollowUp, Note, Patient, RoleAssignment, Visit, WorkflowRule
 
 Role = RoleAssignment.Role
 S = Visit.Status
@@ -66,6 +69,7 @@ class BookingForm(serializers.Serializer):
     doctor = serializers.IntegerField(min_value=1)
     scheduled_at = serializers.DateTimeField()
     enquiry = serializers.IntegerField(min_value=1, required=False)
+    followup = serializers.IntegerField(min_value=1, required=False)
     walk_in = serializers.BooleanField(default=False)
 
 
@@ -77,10 +81,14 @@ class VisitChange(serializers.Serializer):
 class NoteForm(serializers.Serializer):
     text = serializers.CharField(max_length=20000)
     version = serializers.IntegerField(min_value=0)
+    diagnosis = serializers.CharField(max_length=500, allow_blank=True, required=False)
+    follow_up_requested = serializers.BooleanField(required=False)
+    follow_up_on = serializers.DateField(required=False, allow_null=True)
 
 
 class SignForm(serializers.Serializer):
     version = serializers.IntegerField(min_value=1)
+    prescription_review = serializers.CharField(max_length=64, allow_blank=True, required=False)
 
 
 class Item(serializers.Serializer):
@@ -106,13 +114,18 @@ def visit_data(visit):
         "department": visit.department.name, "doctor": doctor_name(visit.doctor, getattr(visit.doctor, "doctor_assignments", [])),
         "doctor_username": visit.doctor.get_username(),
         "scheduled_at": visit.scheduled_at, "status": visit.status, "checked_in_at": visit.checked_in_at,
-        "walk_in": visit.walk_in, "note_version": getattr(getattr(visit, "note", None), "version", None),
+        "walk_in": visit.walk_in, "token": token_label(visit.opd_token) if hasattr(visit, "opd_token") else None, "note_version": getattr(getattr(visit, "note", None), "version", None),
     }
 
 
-def note_data(note):
-    return {"text": note.text, "version": note.version, "signed_at": note.signed_at} if note else {
-        "text": "", "version": 0, "signed_at": None,
+def note_data(note, visit):
+    items, review = prescription_review(visit)
+    return {
+        "text": note.text if note else "", "version": note.version if note else 0,
+        "signed_at": note.signed_at if note else None, "diagnosis": note.diagnosis if note else "",
+        "follow_up_requested": bool(note and note.follow_up_requested),
+        "follow_up_on": note.follow_up_on if note else None,
+        "prescriptions": items, "prescription_review": review,
     }
 
 
@@ -124,7 +137,7 @@ def bill_data(bill):
 def visits_at(facility):
     profiles = RoleAssignment.objects.filter(facility=facility, role=Role.DOCTOR).select_related("doctorprofile")
     return Visit.objects.filter(patient__facility=facility).select_related(
-        "patient", "department", "doctor", "note",
+        "patient", "department", "doctor", "note", "opd_token__session",
     ).prefetch_related(Prefetch("doctor__roleassignment_set", queryset=profiles, to_attr="doctor_assignments"))
 
 
@@ -203,6 +216,11 @@ def appointments(request, organization_id, facility_id):
         Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
         record = get_object_or_404(Patient, pk=data["patient"], facility=facility)
         enquiry = None
+        followup = None
+        if "followup" in data:
+            followup = get_object_or_404(FollowUp.objects.select_for_update(), pk=data["followup"], patient=record)
+            if followup.completed_at or data["walk_in"]:
+                return conflict("This follow-up cannot be booked.")
         if "enquiry" in data:
             enquiry = get_object_or_404(Enquiry.objects.select_for_update(), pk=data["enquiry"], facility=facility)
             if enquiry.appointment_id:
@@ -231,9 +249,21 @@ def appointments(request, organization_id, facility_id):
             checked_in_at=timezone.now() if data["walk_in"] else None,
         )
         event(request, facility, "appointment.walk_in" if visit.walk_in else "appointment.booked", visit)
+        assign_token(visit, confirm=not visit.walk_in)
         if not visit.walk_in:
             schedule(facility, visit, Trigger.CONFIRMATION, Trigger.REMINDER)
+        if followup:
+            followup.completed_at, followup.outcome = timezone.now(), "Follow-up appointment booked."
+            followup.save(update_fields=["completed_at", "outcome"])
+            event(request, facility, "followup.booked", followup)
         if enquiry:
+            origin = getattr(getattr(enquiry, "portalrequest", None), "origin_visit", None)
+            if origin and origin.patient_id == record.pk:
+                changed = FollowUp.objects.filter(visit=origin, completed_at__isnull=True).update(
+                    completed_at=timezone.now(), outcome="Follow-up appointment booked.",
+                )
+                if changed:
+                    event(request, facility, "followup.booked", origin.reminder_followup)
             enquiry.patient = record
             enquiry.appointment = visit
             enquiry.completed_at = timezone.now()
@@ -284,8 +314,7 @@ def change_visit(request, organization_id, facility_id, visit_id):
     action = data["action"]
     role = Role.DOCTOR if action == "start" else Role.RECEPTION
     facility, _ = facility_scope(request.user, organization_id, facility_id, allowed_roles={role})
-    if action == "reschedule":
-        Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
+    Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
     visit = get_object_or_404(visits_at(facility).select_for_update(of=("self",)), pk=visit_id)
     if action == "start":
         if visit.doctor_id != request.user.pk:
@@ -294,6 +323,13 @@ def change_visit(request, organization_id, facility_id, visit_id):
             return Response(visit_data(visit))
         if visit.status != S.WAITING:
             return conflict("Only waiting visits can be started.")
+        token = assign_token(visit)
+        if token.skipped_at or token.session.tokens.exclude(pk=token.pk).filter(
+            Q(visit__status=S.CONSULTATION) | Q(visit__status=S.WAITING, called_at__isnull=False),
+        ).exists():
+            return conflict("Finish the current token or recall this patient before starting.")
+        token.started_at = timezone.now()
+        token.save(update_fields=["started_at"])
         visit.status = S.CONSULTATION
     else:
         if action == "check-in" and visit.checked_in_at:
@@ -320,6 +356,8 @@ def change_visit(request, organization_id, facility_id, visit_id):
         else:
             raise ValidationError({"scheduled_at": "Select a new time."})
     visit.save(update_fields=["status", "checked_in_at", "scheduled_at"])
+    if action in {"check-in", "reschedule"}:
+        assign_token(visit, confirm=action == "reschedule")
     if action in {"cancel", "check-in", "no-show"}:
         cancel_pending(visit, Trigger.CONFIRMATION, Trigger.REMINDER)
     if action == "no-show":
@@ -343,19 +381,22 @@ def notes(request, organization_id, facility_id, visit_id):
         raise PermissionDenied()
     note = getattr(visit, "note", None)
     if request.method == "GET":
-        return Response(note_data(note))
+        return Response(note_data(note, visit))
     data = clean(NoteForm, request.data)
     if visit.status != S.CONSULTATION or (note and note.signed_at):
         return conflict("Start the encounter before saving a draft. Signed notes are locked.")
     if data["version"] != (note.version if note else 0):
         return conflict("The draft changed. Reopen the visit before editing again.")
-    if note:
-        note.text, note.version = data["text"], note.version + 1
-        note.save(update_fields=["text", "version"])
-    else:
-        note = Note.objects.create(visit=visit, text=data["text"])
+    note = note or Note(visit=visit, version=0)
+    for field in ("text", "diagnosis", "follow_up_requested", "follow_up_on"):
+        if field in data:
+            setattr(note, field, data[field])
+    if note.follow_up_on:
+        note.follow_up_requested = True
+    note.version += 1
+    note.save()
     event(request, facility, "note.draft_saved", visit)
-    return Response(note_data(note))
+    return Response(note_data(note, visit))
 
 
 @never_cache
@@ -363,6 +404,7 @@ def notes(request, organization_id, facility_id, visit_id):
 @transaction.atomic
 def sign(request, organization_id, facility_id, visit_id):
     facility, _ = facility_scope(request.user, organization_id, facility_id, allowed_roles={Role.REVIEWER})
+    Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
     visit = get_object_or_404(visits_at(facility).select_for_update(of=("self",)), pk=visit_id)
     if request.user.pk == visit.doctor_id:
         raise PermissionDenied("A different authorized clinician must sign this note.")
@@ -370,13 +412,28 @@ def sign(request, organization_id, facility_id, visit_id):
     note = getattr(visit, "note", None)
     if not note or note.signed_at or note.version != data["version"] or visit.status != S.CONSULTATION:
         return conflict("The draft is signed, missing or changed. Reopen the visit.")
+    items, review = prescription_review(visit)
+    if items and data.get("prescription_review") != review:
+        return conflict("Review the current draft prescription before signing.")
+    today = timezone.localdate(timezone=ZoneInfo("Asia/Kolkata"))
+    if note.follow_up_on and note.follow_up_on < today:
+        return conflict("The recommended follow-up date has passed. Ask the clinician to update the draft.")
     note.signed_by, note.signed_at = request.user, timezone.now()
     note.save(update_fields=["signed_by", "signed_at"])
     visit.status = S.COMPLETE
     visit.save(update_fields=["status"])
+    follow_up = None
+    if note.follow_up_requested:
+        follow_up = FollowUp.objects.create(
+            visit=visit, patient=visit.patient, assignee=visit.doctor,
+            due_date=note.follow_up_on or today + timedelta(days=settings.CAREOS_FOLLOWUP_DAYS),
+            reason="Clinician recommended follow-up",
+        )
+        event(request, facility, "followup.created", follow_up)
+    release(visit, items, note, follow_up)
     schedule(facility, visit, Trigger.POST_VISIT)
     event(request, facility, "note.signed", visit)
-    return Response(note_data(note))
+    return Response(note_data(note, visit))
 
 
 @never_cache

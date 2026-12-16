@@ -107,3 +107,5 @@ REPORT_SMS_SENDER = os.getenv("CAREOS_REPORT_SMS_SENDER", "")
 # Enable ambulance intake only for a facility with a staffed dispatch process.
 AMBULANCE_FACILITY_ID = os.getenv("CAREOS_AMBULANCE_FACILITY_ID") or None
 AMBULANCE_SUPPORT_24H = os.getenv("CAREOS_AMBULANCE_SUPPORT_24H") == "true"
+# Keep outbound WhatsApp automation disabled unless a reviewed provider is configured.
+CAREOS_WHATSAPP_PROVIDER = os.getenv("CAREOS_WHATSAPP_PROVIDER", "off")

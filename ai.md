@@ -319,3 +319,9 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 - Pushed the reviewed code to GitHub main. All 81 local PostgreSQL-backed tests and GitHub Actions run 49584300428 passed.
 - Vercel Git integration was disconnected. Staged a clean Git archive using the CLI, applied and verified additive clinic migrations 0033–0036 through a separate production build using its configured connection, then promoted the clean release to the live domain. The migration-only build completed its database step before a later packaging failure and was not promoted. Revoked the temporary verification bypass.
 - The public domain served the new frontend assets, database readiness returned ok, and the staff session endpoint returned 200. The production public facility is unset and there are no published public departments in that response. Facility-dependent public submissions require production configuration. The local demo data and local environment files were excluded.
+
+## Backend smart workflow integration - 16 December 2026
+
+- Registered smart OPD, notification, prescription and follow-up models and restored their API routes alongside the existing facility-scoped workflow endpoints. Added public doctor slot lookup, reception callback routing, video department/slot validation, and public-directory profile bios without weakening facility boundaries.
+- Added migration 0038 for model default alignment and configured WhatsApp automation to remain explicitly disabled (`CAREOS_WHATSAPP_PROVIDER=off`) until a reviewed provider is configured. No patient data, credentials or external API keys were added.
+- Local Docker verification: `python manage.py migrate --noinput`, `makemigrations --check --dry-run`, `python manage.py check`, and all 91 Django clinic tests passed. Backend health and readiness returned `ok`; backend, PostgreSQL, Redis, worker, frontend and patient-automation containers were running.

@@ -35,6 +35,9 @@ class Visit(models.Model):
 class Note(models.Model):
     visit = models.OneToOneField(Visit, on_delete=models.PROTECT)
     text = models.TextField()
+    diagnosis = models.CharField(max_length=500, blank=True, default="")
+    follow_up_on = models.DateField(blank=True, null=True)
+    follow_up_requested = models.BooleanField(default=False)
     version = models.PositiveIntegerField(default=1)
     signed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
     signed_at = models.DateTimeField(null=True)
@@ -50,6 +53,7 @@ class Bill(models.Model):
 class FollowUp(models.Model):
     patient = models.ForeignKey(Patient, on_delete=models.PROTECT)
     assignee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    visit = models.OneToOneField(Visit, on_delete=models.PROTECT, null=True, related_name="reminder_followup")
     due_date = models.DateField()
     reason = models.CharField(max_length=240, blank=True)
     outcome = models.TextField(blank=True)

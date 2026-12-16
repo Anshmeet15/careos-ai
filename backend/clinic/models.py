@@ -373,6 +373,10 @@ from .workflow_models import (  # noqa: E402, F401
     Note, Patient, PatientConsent, PatientFeedback, Referral, ReferralContact, Visit, WorkflowRule, WorkflowTask,
 )
 
+from .smart_models import (  # noqa: E402, F401
+    OPDSession, OPDToken, PatientNotification, ReleasedPrescription,
+)
+
 from .operations_models import (  # noqa: E402, F401
     BedTurnover, CheckInPass, ConsentRecord, ConsentTemplate, EquipmentAsset, EquipmentTicket, Handover,
     GoodsReceipt, Incident, IncidentAttachment, InternationalCase, InternationalDeskSetting, PurchaseLimit, PurchaseRequest,
@@ -386,6 +390,7 @@ class PortalAccess(models.Model):
     expires = models.DateTimeField(null=True)
     reminders = models.BooleanField(default=True)
     correction = models.BooleanField(default=False)
+    whatsapp_phone = models.CharField(max_length=18, blank=True, default="")
 
 
 class ClinicHours(models.Model):
@@ -455,6 +460,9 @@ class PortalRequest(models.Model):
     enquiry = models.OneToOneField(Enquiry, on_delete=models.PROTECT)
     doctor = models.ForeignKey(RoleAssignment, null=True, on_delete=models.PROTECT)
     message = models.CharField(max_length=600)
+    origin_visit = models.ForeignKey("Visit", null=True, on_delete=models.PROTECT, related_name="+")
+    preferred_at = models.DateTimeField(null=True)
+    request_key = models.UUIDField(null=True, unique=True)
 
 
 class AmbulanceRequest(models.Model):
