@@ -99,7 +99,6 @@ const nav = [
   ["Services", "#portal-services"],
   ["Departments", go("our-doctors")],
   ["Contact Us", "#portal-contact"],
-  ["Emergency", emergencyRoute],
 ];
 
 function identity(name: string) {
@@ -164,13 +163,18 @@ function Header({ name }: { name: string }) {
       }}
     >
       <div className="hs-wrap hs-bar">
-        {identity(name)}
+        <div className="hs-brand-cluster">
+          {identity(name)}
+          <a className="hs-btn emergency-entry" href={emergencyRoute}>
+            <Icon name="ambulance" />
+            <span>Emergency</span>
+          </a>
+        </div>
         <nav aria-label="Main" className={open === "nav" ? "expanded" : ""}>
           {nav.filter(([text]) => text !== "Departments").map(([text, url]) => (
             <a
               href={url}
               key={url}
-              className={url === emergencyRoute ? "emergency-entry" : undefined}
               aria-current={
                 (location.hash || "#portal-top") === url ? "page" : undefined
               }

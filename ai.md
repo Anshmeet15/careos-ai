@@ -1,6 +1,6 @@
 # CareOS AI — read before starting work
 
-Last reviewed 14 December 2026. Git baseline `3542f25` plus local changes described below. This is a handoff for any coding assistant. The owner prefers simple flows, a working local app and concise Hindi/Hinglish updates.
+Last reviewed 16 December 2026. Git baseline `3542f25` plus local changes described below. This is a handoff for any coding assistant. The owner prefers simple flows, a working local app and concise Hindi/Hinglish updates.
 
 ## Start here every session
 
@@ -94,7 +94,7 @@ Homepage redesign in the working tree. [HospitalLanding](frontend/src/hospitalLa
 
 For a fresh setup follow [README.md](README.md) and [local handoff](docs/local-handoff.md). The documented Docker setup uses an ignored `.env.rebuild`. Use `seed_demo` only for a fresh synthetic database and `seed_demo_doctors` for ten fictional profiles. Preserve existing volumes and accounts.
 
-On this Mac, Docker was unavailable. A private, ignored `.careos-local/` contains a Python 3.14 environment, PostgreSQL data, local launchers and browser checks. These files are machine-specific and absent from a fresh clone. The local launcher currently targets demo facility 1, runs migrations and serves the built frontend without automatic reload. Check existing listeners before starting anything. PostgreSQL listens on loopback port 15432 and Django serves the app on 15175.
+On this Mac, use Docker Compose for the local app. Docker Desktop may need to be started first. The ignored `.env.rebuild` is machine-specific; if it is missing while stopped `careos-rebuild` containers and volumes exist, recover its values from the existing containers rather than replacing the database volume or inventing new database credentials. Check existing listeners and containers before starting anything. The frontend is served at `http://127.0.0.1:15175/`; `/api/v1/ready/` checks PostgreSQL.
 
 ```sh
 curl -fsS http://127.0.0.1:15175/api/v1/ready/
@@ -119,6 +119,9 @@ node .careos-local/website.cjs
 For the standard environment use the [CI checks](.github/workflows/ci.yml) including Django check, migration drift and full tests. See [local OCR](docs/local-ocr.md), [performance](docs/local-performance.md) and [recovery](docs/local-recovery.md) for separate rehearsals. The Mac launcher alone does not start OCR workers or exercise the complete deployment.
 
 ## Last verification and open items
+
+- 16 December 2026. Moved the public Emergency button beside the hospital logo and removed its duplicate navigation link. Docker frontend build passed and the rebuilt frontend was deployed to the local Compose app.
+- 16 December 2026. Started Docker Desktop and rebuilt the local Compose images. Reused the existing `careos-rebuild` PostgreSQL volume and restored the ignored `.env.rebuild` from the stopped CareOS container configuration. All five Compose services reported healthy; `/api/v1/ready/` and the homepage returned HTTP 200. The app is available at `http://127.0.0.1:15175/`.
 
 - 14 December 2026. Build and whitespace checks passed. Chrome at 360 and 1440px confirmed hero, Our Doctors, then Services with nine cards, no horizontal overflow and login on doctor access.
 
