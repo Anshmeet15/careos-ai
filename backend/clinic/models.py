@@ -496,3 +496,8 @@ class AmbulanceRequest(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["facility", "-created_at"])]
+
+
+# Keep the models introduced by the patient automation migrations registered
+# so Django's migration state and database cleanup include their tables.
+from .smart_models import OPDSession, OPDToken, PatientNotification, ReleasedPrescription  # noqa: E402, F401

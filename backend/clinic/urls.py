@@ -1,6 +1,7 @@
 from django.urls import path
 
-from . import ambulance, contact, longitudinal, demo_otp, lab_requests, public_hospital, report_access, surgery_enquiries, smart_notifications, smart_opd, smart_prescriptions
+from . import ambulance, contact, longitudinal, demo_otp, lab_requests, public_hospital, report_access, surgery_enquiries
+from . import smart_notifications, smart_opd, smart_prescriptions
 from . import automation, clinical_operations, communications, doctor_directory, documents, engagement, enquiries, finance, followups, front_desk, hospital_profile, inpatient, insurance, integrations, inventory, kiosk, laboratory, patient_portal, pharmacy, reports, shift_operations, support_operations, views, workflow
 
 scope = "organizations/<int:organization_id>/facilities/<int:facility_id>/"
@@ -145,6 +146,7 @@ urlpatterns = [
     path(scope + "doctors/", workflow.doctors),
     path(scope + "appointments/", workflow.appointments),
     path(scope + "appointments/<int:visit_id>/change/", workflow.change_visit),
+    path(scope + "follow-ups/<int:followup_id>/reminder/", followups.reminder_change),
     path(scope + "appointments/<int:visit_id>/note/", workflow.notes),
     path(scope + "appointments/<int:visit_id>/sign/", workflow.sign),
     path(scope + "appointments/<int:visit_id>/bill/", workflow.billing),

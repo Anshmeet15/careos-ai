@@ -51,9 +51,9 @@ class Bill(models.Model):
 
 
 class FollowUp(models.Model):
+    visit = models.OneToOneField(Visit, on_delete=models.PROTECT, null=True, related_name="reminder_followup")
     patient = models.ForeignKey(Patient, on_delete=models.PROTECT)
     assignee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    visit = models.OneToOneField(Visit, on_delete=models.PROTECT, null=True, related_name="reminder_followup")
     due_date = models.DateField()
     reason = models.CharField(max_length=240, blank=True)
     outcome = models.TextField(blank=True)
