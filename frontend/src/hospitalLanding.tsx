@@ -185,15 +185,18 @@ function Header({ name }: { name: string }) {
         </nav>
         <div className="hs-account">
           <a className="hs-btn quick-link" href={book}>
+            <Icon name="calendar" />
             Book Appointment
           </a>
           <a
             className="hs-btn hs-patient-login"
             href="/?patient=1&access=existing"
           >
+            <Icon name="person" />
             Patient Login
           </a>
           <a className="hs-btn" href="/?crm=1&launch=1">
+            <Icon name="doctor" />
             Staff Login
           </a>
         </div>
@@ -203,7 +206,11 @@ function Header({ name }: { name: string }) {
           aria-expanded={open === "nav"}
           onClick={() => toggle("nav")}
         >
-          ☰
+          <span className="hs-menu-icon" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
         </button>
       </div>
     </header>
