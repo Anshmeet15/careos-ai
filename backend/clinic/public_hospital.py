@@ -92,6 +92,27 @@ class VisitThrottle(PatientLoginThrottle):
     rate = "20/min"
 
 
+class CallbackRequest(serializers.Serializer):
+    name = serializers.CharField(max_length=150)
+    phone = serializers.RegexField(r"^[0-9]{10}$")
+
+
+class CallbackThrottle(VisitThrottle):
+    scope = "reception_callback"
+    rate = "5/min"
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([CallbackThrottle])
+@csrf_protect
+def reception_callback(request):
+    facility = get_object_or_404(Facility, pk=settings.PATIENT_PORTAL_FACILITY_ID)
+    data = clean(CallbackRequest, request.data)
+    return website_enquiry(facility, data, ["Reception callback · Non-urgent"], "reception.callback_requested")
+
+
 @never_cache
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])

@@ -386,6 +386,7 @@ class PortalAccess(models.Model):
     expires = models.DateTimeField(null=True)
     reminders = models.BooleanField(default=True)
     correction = models.BooleanField(default=False)
+    whatsapp_phone = models.CharField(max_length=18, blank=True)
 
 
 class ClinicHours(models.Model):
@@ -455,6 +456,9 @@ class PortalRequest(models.Model):
     enquiry = models.OneToOneField(Enquiry, on_delete=models.PROTECT)
     doctor = models.ForeignKey(RoleAssignment, null=True, on_delete=models.PROTECT)
     message = models.CharField(max_length=600)
+    origin_visit = models.ForeignKey("Visit", null=True, on_delete=models.PROTECT, related_name="+")
+    preferred_at = models.DateTimeField(null=True)
+    request_key = models.UUIDField(null=True, unique=True)
 
 
 class AmbulanceRequest(models.Model):
@@ -488,3 +492,8 @@ class AmbulanceRequest(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["facility", "-created_at"])]
+
+
+# Keep the models introduced by the patient automation migrations registered
+# so Django's migration state and database cleanup include their tables.
+from .smart_models import OPDSession, OPDToken, PatientNotification, ReleasedPrescription  # noqa: E402, F401
