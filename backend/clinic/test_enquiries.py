@@ -274,7 +274,9 @@ class EnquiryWorkflowTests(TestCase):
         waiting.delete()
         workflow = f"appointments/{visit['id']}/"
         note = self.call(Role.DOCTOR, workflow + "note/", {"text": "Synthetic note", "version": 0})
-        self.call(Role.REVIEWER, workflow + "sign/", {"version": note["version"]})
+        self.call(Role.REVIEWER, workflow + "sign/", {
+            "version": note["version"], "prescription_review": note["prescription_review"],
+        })
         self.assertEqual(portal.get("/api/v1/patient-portal/").json()["medicines"][0]["name"], "Synthetic medicine")
         self.assertEqual(other.get("/api/v1/patient-portal/").json()["medicines"], [])
         batch = self.call(Role.INVENTORY, "pharmacy/stock/")["batches"][0]

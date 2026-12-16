@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from clinic.access import grant_role
-from clinic.models import DoctorProfile, Facility, RoleAssignment
+from clinic.models import ClinicHours, Department, DoctorProfile, Facility, RoleAssignment
 
 PORTRAITS = Path(__file__).resolve().parents[2] / "demo_portraits"
 PROFILES = (
@@ -27,6 +27,12 @@ PROFILES = (
 class Command(BaseCommand):
     help = "Add ten fictional doctor profiles and portraits to the synthetic demo facility."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--clinic-hours", action="store_true",
+            help="Add specialty departments and example OPD schedules where missing.",
+        )
+
     def handle(self, *args, **options):
         facility = Facility.objects.filter(
             organization__name="Synthetic Demo Hospital", name="Demo Main Facility",
@@ -40,6 +46,7 @@ class Command(BaseCommand):
         users = get_user_model()
         written = []
         created = 0
+        scheduled = 0
         try:
             with transaction.atomic():
                 Facility.objects.select_for_update(no_key=True).get(pk=facility.pk)
@@ -47,23 +54,33 @@ class Command(BaseCommand):
                     username = f"synthetic-directory-doctor-{index:02}"
                     previous = users.objects.filter(username=username).first()
                     if previous:
-                        if DoctorProfile.objects.filter(
+                        profile = DoctorProfile.objects.filter(
                             assignment__facility=facility, assignment__user=previous, demo=True,
-                        ).exists():
-                            continue
-                        raise CommandError(f"Username already in use: {username}")
-                    user = users.objects.create_user(username=username)
-                    assignment = grant_role(user=user, facility=facility, role=RoleAssignment.Role.DOCTOR)
-                    path = default_storage.save(f"doctor-portraits/demo/{file.name}", ContentFile(file.read_bytes()))
-                    written.append(path)
-                    DoctorProfile.objects.create(
-                        assignment=assignment, display_name=name, specialty=specialty, subspecialty=sub,
-                        credentials=credentials, experience_years=years, photo=path, demo=True,
-                        bio=f"Fictional CareOS demo profile for the {specialty.lower()} directory.",
-                    )
-                    created += 1
+                        ).first()
+                        if not profile:
+                            raise CommandError(f"Username already in use: {username}")
+                    else:
+                        user = users.objects.create_user(username=username)
+                        assignment = grant_role(user=user, facility=facility, role=RoleAssignment.Role.DOCTOR)
+                        path = default_storage.save(f"doctor-portraits/demo/{file.name}", ContentFile(file.read_bytes()))
+                        written.append(path)
+                        profile = DoctorProfile.objects.create(
+                            assignment=assignment, display_name=name, specialty=specialty, subspecialty=sub,
+                            credentials=credentials, experience_years=years, photo=path, demo=True,
+                            bio=f"Fictional CareOS demo profile for the {specialty.lower()} directory.",
+                        )
+                        created += 1
+                    if options["clinic_hours"] and not ClinicHours.objects.filter(assignment=profile.assignment).exists():
+                        department, _ = Department.objects.get_or_create(facility=facility, name=specialty)
+                        ClinicHours.objects.create(
+                            assignment=profile.assignment, department=department, location="OPD",
+                            minutes=20, weekly=["09:00-12:00 14:00-17:00"] * 5 + ["09:00-12:00", ""],
+                        )
+                        scheduled += 1
         except Exception:
             for path in written:
                 default_storage.delete(path)
             raise
         self.stdout.write(self.style.SUCCESS(f"Added {created} fictional doctor profiles."))
+        if options["clinic_hours"]:
+            self.stdout.write(self.style.SUCCESS(f"Added {scheduled} example OPD schedules."))

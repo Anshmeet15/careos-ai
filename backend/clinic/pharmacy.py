@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -186,7 +186,7 @@ def prescriptions(request, organization_id, facility_id):
             raise PermissionDenied()
         data = clean(PrescriptionForm, request.data)
         visit = get_object_or_404(Visit.objects.select_for_update(), pk=data["visit"], doctor=request.user,
-                                  patient__facility=facility, status__in=[Visit.Status.CONSULTATION, Visit.Status.COMPLETE])
+                                  patient__facility=facility, status=Visit.Status.CONSULTATION)
         medicine = get_object_or_404(Medicine, pk=data["medicine"], facility=facility)
         record, created = Prescription.objects.get_or_create(
             visit=visit, medicine=medicine, defaults={"author": request.user, "quantity": data["quantity"],
@@ -198,8 +198,44 @@ def prescriptions(request, organization_id, facility_id):
             return conflict("This medicine is already prescribed on the visit.")
     if role.PHARMACY not in roles:
         rows = rows.filter(visit__doctor=request.user)
+    elif role.DOCTOR in roles and "visit" in request.query_params:
+        rows = rows.filter(Q(visit__doctor=request.user) | Q(visit__note__signed_at__isnull=False))
+    else:
+        rows = rows.filter(visit__note__signed_at__isnull=False)
+    if "visit" in request.query_params:
+        rows = rows.filter(visit_id=serializers.IntegerField(min_value=1).run_validation(request.query_params["visit"]))
     return Response(list(rows.order_by("-pk").values("id", "visit_id", "visit__patient__name", "medicine_id", "medicine__name",
                                                       "quantity", "instructions")[:100]))
+
+
+class PrescriptionDraftChange(serializers.Serializer):
+    action = serializers.ChoiceField(["update", "remove"])
+    quantity = serializers.IntegerField(min_value=1, max_value=1_000_000, required=False)
+    instructions = serializers.CharField(max_length=500, required=False)
+
+
+@never_cache
+@api_view(["POST"])
+@transaction.atomic
+def prescription_draft(request, organization_id, facility_id, visit_id, prescription_id):
+    facility, _ = facility_scope(request.user, organization_id, facility_id,
+                                 allowed_roles={RoleAssignment.Role.DOCTOR})
+    visit = get_object_or_404(Visit.objects.select_for_update(), pk=visit_id, patient__facility=facility,
+                              doctor=request.user)
+    if visit.status != Visit.Status.CONSULTATION or getattr(getattr(visit, "note", None), "signed_at", None):
+        return conflict("Only draft prescriptions can be changed.")
+    item = get_object_or_404(Prescription, pk=prescription_id, visit=visit)
+    data = clean(PrescriptionDraftChange, request.data)
+    if data["action"] == "remove":
+        event(request, facility, "pharmacy.prescription_draft_removed", item)
+        item.delete()
+    else:
+        if "quantity" not in data or "instructions" not in data:
+            return conflict("Enter the quantity and dosage instructions.")
+        item.quantity, item.instructions = data["quantity"], data["instructions"]
+        item.save(update_fields=["quantity", "instructions"])
+        event(request, facility, "pharmacy.prescription_draft_updated", item)
+    return Response({"saved": True})
 
 
 @never_cache

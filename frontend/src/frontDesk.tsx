@@ -1,3 +1,4 @@
+import { patientDisplayName } from "./displayNames";
 import type { Enquiry } from "./enquiries";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
@@ -44,7 +45,7 @@ function Registration({ scope, open, refresh, close, intent }: Props & { close: 
   const [saved, setSaved] = useState<Patient>();
   return <Drawer title={saved ? "Patient registered" : "New patient"} close={close}>
     {enquiryId && !enquiry.value ? <Data state={enquiry}>{() => null}</Data> : saved ? <>
-      <p role="status">{saved.name} · P-{saved.id}</p>
+      <p role="status">{patientDisplayName(saved.name)} · P-{saved.id}</p>
       <div className="row-actions">
         <button className="action primary" onClick={() => open("appointments", bookingIntent(saved.id))}>Book appointment</button>
         <button className="action" onClick={() => open("patients", `profile-${saved.id}`)}>Open profile</button>
@@ -69,10 +70,10 @@ function Registration({ scope, open, refresh, close, intent }: Props & { close: 
       {!!matches.length && <div className="match-notice">
         <p role="status">Possible matches found. Review them before registering. Patients can share a phone number.</p>
         <ul>{matches.map((record) => <li key={record.id}>
-          <button type="button" className="text-action" onClick={() => setReview(record)}>{record.name} · P-{record.id}</button>
+          <button type="button" className="text-action" onClick={() => setReview(record)}>{patientDisplayName(record.name)} · P-{record.id}</button>
         </li>)}</ul>
         {review && <div className="match-detail">
-          <strong>{review.name} · P-{review.id}</strong>
+          <strong>{patientDisplayName(review.name)} · P-{review.id}</strong>
           <p>Date of birth {review.birth_date} · Phone {review.phone || "—"}</p>
           <button type="button" className="action" onClick={() => open("patients", `profile-${review.id}`)}>Open existing profile</button>
           {enquiryId && <button type="button" className="action" onClick={() => open("appointments", bookingIntent(review.id))}>Book existing patient</button>}
@@ -90,7 +91,7 @@ function PatientProfile({ scope, intent, open, roles }: Props) {
     <Data state={profile}>{({ patient, timeline, reports }) => <>
       <section className="panel profile-card">
         <div className="section-header">
-          <div><h2>{patient.name}</h2><p className="muted">P-{patient.id} · Date of birth {patient.birth_date} · Phone {patient.phone || "—"}</p></div>
+          <div><h2>{patientDisplayName(patient.name)}</h2><p className="muted">P-{patient.id} · Date of birth {patient.birth_date} · Phone {patient.phone || "—"}</p></div>
           <div className="row-actions">
             <button className="action" onClick={() => open("followups", `patient-${patient.id}`)}>Create follow-up</button>
             <button className="action primary" onClick={() => open("appointments", `patient-${patient.id}`)}>Book appointment</button>
@@ -155,7 +156,7 @@ function PatientDirectory(props: Props) {
         <div className="clinic-table-wrap" tabIndex={0} role="region" aria-label="Patient directory results"><table className="desk-table patient-table" role="table">
           <thead role="rowgroup"><tr role="row">{["Patient name", "Patient ID", "Phone", "Last visit", "Next appointment"].map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
           <tbody role="rowgroup">{data.records.map((patient) => <tr key={patient.id} role="row">
-            <td role="cell"><button className="text-action" onClick={() => props.open("patients", `profile-${patient.id}`)}>{patient.name}</button></td>
+            <td role="cell"><button className="text-action" onClick={() => props.open("patients", `profile-${patient.id}`)}>{patientDisplayName(patient.name)}</button></td>
             <td role="cell" data-label="Patient ID">P-{patient.id}</td><td role="cell" data-label="Phone">{patient.phone || "—"}</td>
             <td role="cell" data-label="Last visit">{patient.last_visit ? day.format(new Date(patient.last_visit)) : "—"}</td>
             <td role="cell" data-label="Next appointment">{patient.next_appointment ? dateTime.format(new Date(patient.next_appointment)) : "—"}</td>
@@ -208,7 +209,7 @@ export function Shift({ scope, open, roles, revision, refresh }: Props) {
     setPending(visit.id);
     try {
       await post(scope + `appointments/${visit.id}/change/`, { action });
-      setMessage(action === "check-in" ? `${visit.patient} checked in · V-${visit.id}` : `V-${visit.id} marked as a no-show.`);
+      setMessage(action === "check-in" ? `${patientDisplayName(visit.patient)} checked in · V-${visit.id}` : `V-${visit.id} marked as a no-show.`);
       refresh();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Visit update failed.");
@@ -258,7 +259,7 @@ export function Shift({ scope, open, roles, revision, refresh }: Props) {
         return rows.length ? <div className="clinic-table-wrap" tabIndex={0} role="region" aria-label="Today’s Patients results"><table className="desk-table shift-table" role="table">
           <thead role="rowgroup"><tr role="row">{["Patient", "Appointment", "Doctor / Department", "Queue reference", "Status", "Next action"].map((name) => <th key={name} scope="col" role="columnheader">{name}</th>)}</tr></thead>
           <tbody role="rowgroup">{rows.map((visit) => <tr key={visit.id} role="row">
-            <td role="cell">{reception ? <button className="text-action" onClick={() => open("patients", `profile-${visit.patient_id}`)}>{visit.patient}</button> : <strong>{visit.patient}</strong>}
+            <td role="cell">{reception ? <button className="text-action" onClick={() => open("patients", `profile-${visit.patient_id}`)}>{patientDisplayName(visit.patient)}</button> : <strong>{patientDisplayName(visit.patient)}</strong>}
               <small>P-{visit.patient_id}</small></td>
             <td role="cell" data-label="Appointment"><span>{time.format(new Date(visit.scheduled_at))}</span><small>{visit.walk_in ? "Walk-in" : day.format(new Date(visit.scheduled_at))}</small></td>
             <td role="cell" data-label="Doctor / Department">{visit.doctor}<small>{visit.department}</small></td>

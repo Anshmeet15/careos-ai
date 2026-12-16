@@ -10,14 +10,14 @@ dialog.entry {
   max-height: 94dvh;
   border: 0;
   border-radius: 24px;
-  box-shadow: 0 26px 88px #06193445;
+  box-shadow: var(--lift);
   font: 500 16px/1.5 var(--nav-font);
   color: var(--navy);
   background: white;
   overscroll-behavior: contain;
 }
 .entry::backdrop {
-  background: #10244482;
+  background: var(--backdrop);
   backdrop-filter: blur(5px);
 }
 .entry button,
@@ -66,35 +66,22 @@ dialog.entry {
 }
 .entry-user {
   background:
-    linear-gradient(#071429ec, #071429d9),
-    url("./team.webp") center / cover;
+    linear-gradient(var(--backdrop), var(--deep)),
+    url("./hospital-photos/patient-room.webp") center / cover;
   color: white;
-  border-right: 1px solid #dae5f6;
-}
-.entry i {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  background: #d9e8ff;
-  color: var(--primary);
-  border-radius: 16px;
-}
-.entry-admin i {
-  background: #e6e9fa;
-  color: var(--navy);
+  border-right: 1px solid var(--line);
 }
 .entry h2 {
   font-size: 32px;
   margin: 14px 0 4px;
   letter-spacing: -0.045em;
   line-height: 1.22;
-  color: #0f2548;
+  color: var(--navy);
 }
 .entry p,
 .entry small {
   font-size: 15px;
-  color: #4d607a;
+  color: var(--muted);
   margin: 0;
 }
 .entry small {
@@ -116,15 +103,15 @@ dialog.entry {
 }
 .entry label {
   font-size: 14px;
-  color: #354966;
+  color: var(--text);
   font-weight: 600;
   gap: 6px;
 }
 .entry input {
-  border: 1px solid #ced9eb;
+  border: 1px solid var(--control-line);
   border-radius: 11px;
   background: white;
-  color: #172b4d;
+  color: var(--text);
   font-size: 16px;
   font-weight: 600;
   width: 100%;
@@ -134,7 +121,7 @@ dialog.entry {
   box-sizing: border-box;
 }
 .entry :focus-visible {
-  outline: 2px solid #2460de;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .entry-password {
@@ -151,7 +138,7 @@ dialog.entry {
   height: 44px;
   display: grid;
   place-items: center;
-  color: #60738d;
+  color: var(--muted);
 }
 .entry-password svg {
   width: 21px;
@@ -159,7 +146,7 @@ dialog.entry {
 .entry-method {
   display: flex;
   padding: 4px;
-  background: #e2eafa;
+  background: var(--blue-tint);
   border-radius: 12px;
   gap: 4px;
 }
@@ -167,11 +154,11 @@ dialog.entry {
   flex: 1;
   min-height: 37px;
   border-radius: 9px;
-  color: #415477;
+  color: var(--muted);
 }
 .entry button[aria-pressed="true"] {
   background: white;
-  box-shadow: 0 2px 6px #152f5915;
+  box-shadow: var(--card-shadow);
   color: var(--primary);
 }
 .entry .entry-submit {
@@ -183,21 +170,24 @@ dialog.entry {
   font-weight: 800;
 }
 .entry .entry-submit:hover {
-  background: #1549c3;
+  background: var(--primary);
+}
+.entry .entry-demo {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--sky);
+  color: var(--primary-dark);
+}
+.entry .entry-demo:hover {
+  background: var(--blue-tint);
 }
 .entry-admin .entry-submit {
   background: var(--navy);
 }
 .entry-admin .entry-submit:hover {
-  background: #19226f;
-}
-.entry-demo {
-  border-radius: 12px;
-  padding: 12px 15px;
-  background: white;
-  border: 1px dashed #a8c4ef;
-  color: #314b75;
-  font-size: 14px;
+  background: var(--primary-dark);
 }
 .entry-pair {
   flex-wrap: wrap;
@@ -205,12 +195,6 @@ dialog.entry {
 }
 .entry-pair button {
   min-height: 32px;
-}
-.entry-demo strong {
-  font-size: 22px;
-  color: #123eae;
-  letter-spacing: 0.14em;
-  margin-left: 8px;
 }
 .entry-link,
 .entry details {

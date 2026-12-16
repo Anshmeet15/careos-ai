@@ -1,3 +1,4 @@
+import { patientDisplayName } from "./displayNames";
 import { useRef, useState } from "react";
 import { post, useResource } from "./live";
 import { Data, Form } from "./workflow";
@@ -33,7 +34,7 @@ function OrderForm({ scope, username, update }: { scope: string; username: strin
       }}>
         <label>Visit<select name="visit" required>
           <option value="">Choose your encounter</option>
-          {eligible.map((visit) => <option key={visit.id} value={visit.id}>V-{visit.id} · {visit.patient}</option>)}
+          {eligible.map((visit) => <option key={visit.id} value={visit.id}>V-{visit.id} · {patientDisplayName(visit.patient)}</option>)}
         </select></label>
         <label>Modality<select name="modality"><option value="lab">Laboratory</option><option value="radiology">Radiology</option></select></label>
         <label>Test or scan name<input name="name" maxLength={120} required /></label>
@@ -45,7 +46,7 @@ function OrderForm({ scope, username, update }: { scope: string; username: strin
 function OrderDetail({ order, path, update }: { order: Order; path: string; update: () => void }) {
   return <section className="panel">
     <h2>{order.name}</h2>
-    <p>{order.patient} · V-{order.visit_id}</p>
+    <p>{patientDisplayName(order.patient)} · V-{order.visit_id}</p>
     <p role="status">{labels[order.status]}</p>
     {order.status === "released" && <p>The patient can view this report in Medical Reports after signing in.</p>}
     {order.can_collect && <Form label={order.modality === "radiology" ? "Mark scan complete" : "Mark sample collected"} submit={async () => {

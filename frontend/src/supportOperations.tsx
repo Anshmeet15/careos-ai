@@ -1,3 +1,4 @@
+import { staffDisplayName } from "./displayNames";
 import { useRef, useState } from "react";
 import { post, useResource } from "./live";
 import { clinicDate, Data, Form, type Props } from "./workflow";
@@ -6,7 +7,7 @@ type FileLink = { id: number; label: string };
 type Staff = { user_id: number; user__username: string };
 function StaffSelect({ name, label, staff, initial }: { name: string; label: string; staff: Staff[]; initial?: number }) {
   return <label>{label}<select name={name} required defaultValue={initial ?? ""}>
-    <option value="">Select staff</option>{staff.map((row) => <option key={row.user_id} value={row.user_id}>{row.user__username}</option>)}
+    <option value="">Select staff</option>{staff.map((row) => <option key={row.user_id} value={row.user_id}>{staffDisplayName(row.user__username)}</option>)}
   </select></label>;
 }
 function Files({ path, files, allowed, refresh }: { path: string; files: FileLink[]; allowed: boolean; refresh: () => void }) {

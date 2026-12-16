@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, type IconName } from "./icons";
 import { LiveApp } from "./live";
+import { CareOSMark, careosMarkUrl } from "./branding";
 import "./styles.css";
 import "./theme.css";
 
@@ -51,7 +52,7 @@ function Dashboard() {
 
   return <div className="shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true" /> <span>CareOS <em>AI</em></span></div>
+      <div className="brand"><CareOSMark /><span>CareOS <em>AI</em></span></div>
       <nav aria-label="Hospital modules">
         {navigation.map(([label, icon], index) => index === 0
           ? <a key={label} className="nav-item current" href="#dashboard" aria-current="page"><Icon name={icon} />{label}</a>
@@ -142,6 +143,12 @@ if (legacyPatient && !existing && !preview && !params.has("station")) {
   history.replaceState(null, "", "/" + (serviceFor(target) ? target : fallback));
 }
 const crm = !legacyPatient && (params.get("crm") === "1" || Boolean(location.hash && !isPortalSection(location.hash)));
+const favicon = document.createElement("link");
+favicon.rel = "icon";
+favicon.type = "image/png";
+favicon.href = careosMarkUrl;
+document.head.append(favicon);
+
 createRoot(document.getElementById("root")!).render(
   params.has("station") ? <PublicStation params={params} /> : preview ? <Dashboard /> : existing ? <PatientChart/> : crm ? <LiveApp
     launched={params.get("crm") === "1"}

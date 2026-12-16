@@ -1,3 +1,4 @@
+import { patientDisplayName } from "./displayNames";
 import { useRef, useState } from "react";
 import { post, useResource } from "./live";
 import { AppointmentDateFields, Data, Form, PatientSearch, scheduledAt, type Patient, type Props } from "./workflow";
@@ -60,7 +61,7 @@ function PatientCommunication({ scope, patient, revision, refresh }: Pick<Props,
     key.current = ""; refresh(); return row.status === "logged" ? "Call logged." : "Delivery simulated locally.";
   }
   return <>
-    <section className="panel workflow-settings"><h2>{patient.name} · P-{patient.id}</h2>
+    <section className="panel workflow-settings"><h2>{patientDisplayName(patient.name)} · P-{patient.id}</h2>
       <h3>Channel preferences and consent</h3>
       <Data state={consent}>{(rows) => rows.length ? <ul>{rows.map((row) => <li key={row.channel + row.purpose}>
         {channels[row.channel as keyof typeof channels]} · {row.purpose === "care" ? "Care coordination" : "Campaign"} · {row.allowed ? "Opted in" : "Opted out"}

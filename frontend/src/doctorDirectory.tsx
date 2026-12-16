@@ -162,7 +162,7 @@ export function DoctorDirectory({ scope, roles, open }: Pick<Props, "scope" | "r
                 {doctor.subspecialty && <p className="muted">{doctor.subspecialty}</p>}
                 {doctor.credentials && <p className="muted">{doctor.credentials}</p>}
                 {doctor.experience_years !== null && <p className="doctor-experience">{doctor.experience_years} years of experience</p>}
-                {doctor.demo && <small className="muted">Fictional demo profile</small>}
+                {doctor.demo && <small className="muted">Illustrative profile</small>}
               </div>
             </header>
             <div className="row-actions doctor-card-actions">
@@ -181,10 +181,10 @@ export function DoctorDirectory({ scope, roles, open }: Pick<Props, "scope" | "r
               <strong>{[detail.specialty, detail.subspecialty].filter(Boolean).join(" · ")}</strong>
               {detail.credentials && <p>{detail.credentials}</p>}
               {detail.experience_years !== null && <p>{detail.experience_years} years of experience</p>}
-              {detail.demo && <small className="muted">Fictional demo profile</small>}
+              {detail.demo && <small className="muted">Illustrative profile</small>}
             </div>
           </div>
-          {detail.bio && <p className="doctor-bio">{detail.bio}</p>}
+          {!detail.demo && detail.bio && <p className="doctor-bio">{detail.bio}</p>}
           <div className="row-actions">
             {roles.includes("reception") && <button className="action primary" onClick={() => open("appointments", `doctor-${detail.id}`)}>Book appointment</button>}
             {canChat && detail.has_assistant && <button className="action" disabled={pending} onClick={() => void start(detail)}>Chat with assistant</button>}

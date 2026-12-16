@@ -90,8 +90,8 @@
   border-left: 4px solid var(--primary);
 }
 .pc .pc-feature {
-  background: #e2edff;
-  border-color: #b4caf8;
+  background: var(--blue-tint);
+  border-color: var(--line);
 }
 .pc button,
 .pc .action {
@@ -115,7 +115,7 @@
 .pc-tools button {
   background: white;
   color: var(--primary-dark);
-  border-color: #ced9eb;
+  border-color: var(--control-line);
 }
 .pc :focus-visible {
   outline: 3px solid var(--primary);
@@ -145,7 +145,7 @@
   width: 100%;
   background: white;
   color: inherit;
-  border: 1px solid #ced9eb;
+  border: 1px solid var(--control-line);
   border-radius: 10px;
   min-height: 46px;
   padding: 10px;
@@ -161,7 +161,7 @@
   max-width: 480px;
   margin: 6vh auto;
   width: 92%;
-  box-shadow: 0 16px 60px #06193415;
+  box-shadow: var(--lift);
 }
 .pc-fields {
   display: grid;
@@ -192,7 +192,7 @@
 .pc header button:hover,
 .pc-tools button:hover,
 .pc button[aria-pressed="false"]:hover {
-  background: #e2edff;
+  background: var(--blue-tint);
 }
 @media (max-width: 420px) {
   .pc header a {
@@ -208,4 +208,42 @@
     margin-right: 0;
     padding: 9px;
   }
+}
+
+.pc-opd-token {
+  border-block-start: 1px solid var(--line);
+  padding-block: 10px;
+}
+.pc-opd-token h3 small {
+  display: inline;
+  margin-inline-start: 8px;
+}
+.pc-opd-token ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  list-style: none;
+  padding: 0;
+}
+.pc-opd-progress {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  gap: 6px;
+  list-style: none;
+  font-size: 13px;
+}
+.pc-opd-progress li {
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: var(--sky);
+  color: var(--muted);
+}
+.pc-opd-progress [data-reached="true"] {
+  background: var(--blue-tint);
+  color: var(--primary-dark);
+}
+.pc-opd-progress [aria-current="step"] {
+  background: var(--primary);
+  color: white;
 }

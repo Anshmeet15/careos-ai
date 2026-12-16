@@ -4,6 +4,7 @@ import { Icon } from "./icons";
 import { clinicDate } from "./workflow";
 import type { PatientDoctor } from "./patientPortal";
 
+export const appointmentSteps = ["Department & doctor", "Day & time", "Your details"];
 const steps = ["Department", "Doctor", "Date", "Time", "Details", "Review"];
 export function GuestVisit({
   departments,

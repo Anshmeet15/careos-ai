@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { auth, post, useResource } from "./live";
-import { Icon } from "./icons";
+import { CareOSLogo, CareOSMark } from "./branding";
 import "./accessDialog.css";
 
 export type AccessMode = "staff" | "patient";
-type Demo = Partial<Record<AccessMode, { username: string; password: string }>>;
-const endpoint = "auth/demo-otp/";
+type DemoLogin = Partial<Record<AccessMode, { username: string; password: string }>>;
 
 function Password({ activate }: { activate: boolean }) {
   const [visible, setVisible] = useState(false);
@@ -77,15 +76,11 @@ export function AccessDialog({
   const patient = initial === "patient";
   const [activate, setActivate] = useState(patient && !!invitation);
   const [saved, setSaved] = useState(false);
-  const demo = useResource<Demo>(
-    patient
-      ? !activate &&
-        !saved &&
-        ["localhost", "127.0.0.1"].includes(location.hostname)
-        ? endpoint + "?patient=1"
-        : null
-      : endpoint,
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const demo = useResource<DemoLogin>(
+    local && !activate && !saved ? (patient ? "auth/demo-otp/?patient=1" : "auth/demo-otp/") : null,
   ).value?.[initial];
+
   useEffect(() => {
     const node = ref.current!;
     node.showModal();
@@ -127,7 +122,7 @@ export function AccessDialog({
     >
       <div className="entry-top">
         <h1 id="entry-heading">
-          <Icon name="doctor" />
+          <CareOSMark onDark />
           {name}
         </h1>
         <button
@@ -143,9 +138,7 @@ export function AccessDialog({
         className="entry-admin"
         aria-label={patient ? "Patient login" : "Staff login"}
       >
-        <i>
-          <Icon name="doctor" />
-        </i>
+        <CareOSLogo />
         <h2>
           {activate
             ? "Activate your account"
@@ -165,29 +158,18 @@ export function AccessDialog({
         <form key={String(activate)} onSubmit={submitLogin}>
           <fieldset disabled={busy}>
             {demo && (
-              <div className="entry-demo">
-                <b>{patient ? "Patient" : "Staff"} demo · Local only</b>
-                <div>
-                  Username: <code>{demo.username}</code>
-                </div>
-                <div>
-                  Password: <code>{demo.password}</code>
-                </div>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    const form = event.currentTarget.form;
-                    if (!form || !demo) return;
-                    for (const [key, value] of Object.entries(demo)) {
-                      const input = form.elements.namedItem(key);
-                      if (input instanceof HTMLInputElement)
-                        input.value = value;
-                    }
-                  }}
-                >
-                  {patient ? "Fill demo login" : "Fill staff login"}
-                </button>
-              </div>
+              <button className="entry-demo" type="button" onClick={(event) => {
+                const fields = event.currentTarget.form?.elements;
+                const username = fields?.namedItem("username");
+                const password = fields?.namedItem("password");
+                if (!(username instanceof HTMLInputElement) || !(password instanceof HTMLInputElement)) return;
+                username.value = demo.username;
+                password.value = demo.password;
+                setError("");
+                username.focus();
+              }}>
+                Autofill demo login
+              </button>
             )}
             <Username />
             <Password activate={activate} />

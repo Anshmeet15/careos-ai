@@ -60,7 +60,7 @@ textarea {
   padding-block: 44px;
 }
 .hs .hs-card i {
-  background: #eaf0ff;
+  background: var(--blue-tint);
   color: var(--blue);
   border-radius: 12px;
 }
@@ -86,7 +86,7 @@ textarea {
   font-weight: 600;
 }
 .hs footer a:focus-visible {
-  outline-color: var(--orange);
+  outline-color: var(--aqua);
 }
 .hs .hs-bottom {
   background: var(--navy);
@@ -98,9 +98,8 @@ textarea {
   background: var(--blue);
 }
 .hs .hs-discovery .hs-pop {
-  box-shadow: 0 18px 48px #07142933;
+  box-shadow: var(--lift);
 }
-.entry-top h1 svg,
 .portal-brand svg {
   background: var(--primary);
   color: white;
@@ -116,6 +115,7 @@ textarea {
 }
 .entry-top h1:after {
   margin-left: -10px;
+  color: var(--aqua);
 }
 .entry h2 {
   font-weight: 600;
@@ -137,26 +137,19 @@ textarea {
 }
 .entry .entry-user > p,
 .entry .entry-user .entry-fields small {
-  color: #d0d8e6;
+  color: var(--on-dark);
 }
 .entry .entry-user .entry-link button,
 .entry-user .entry-fields > button,
 .entry-user fieldset > .entry-pair button {
-  color: #ffb185;
+  color: var(--aqua);
 }
 .entry .entry-user i {
   background: white;
   color: var(--primary);
 }
 .entry .entry-user :focus-visible {
-  outline-color: var(--orange);
-}
-.entry .entry-admin i {
-  background: var(--sky);
-}
-.entry .entry-user .entry-demo {
-  border: none;
-  background: #ffffffeb;
+  outline-color: var(--aqua);
 }
 .entry .entry-user input {
   border-color: transparent;
@@ -229,9 +222,6 @@ textarea {
 }
 .live-shell .brand em {
   color: #a5bfff;
-}
-.live-shell .brand-mark {
-  background: white;
 }
 .live-shell .sidebar .sidebar-toggle {
   background: #ffffff10;
@@ -379,7 +369,7 @@ textarea {
 .patient-portal .portal-hero {
   background:
     linear-gradient(90deg, #080f29f5, #0b1b3fd9 45%, #0b1b3f47),
-    url("./crm-art/hospital-exterior.webp") center 55% / cover;
+    url("./hospital-photos/hospital-building.webp") center 55% / cover;
   color: white;
   border: none;
   border-radius: 14px;
@@ -458,7 +448,7 @@ textarea {
   .entry .entry-user {
     background:
       linear-gradient(#071429ef, #071429df),
-      url("./team.webp") center / cover;
+      url("./hospital-photos/patient-room.webp") center / cover;
   }
   .entry .entry-method button {
     font-weight: 600;
@@ -530,12 +520,12 @@ textarea {
   border: 1px solid var(--line);
 }
 .website-service :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
-  border: 1px solid #c0cde1;
+  border: 1px solid var(--control-line);
   border-radius: 9px;
   background: white;
   min-width: 0;
   min-height: 44px;
-  color: #172b4d;
+  color: var(--text);
   font-size: 15px;
   max-width: 100%;
   font-weight: 400;
@@ -586,18 +576,14 @@ textarea {
   transition: transform .2s;
 }
 .hs .care-cards a:hover { transform: translateY(-4px); }
-/* The four illustrations occupy the first 328px of the supplied 1974px wide sheet. */
 .hs .care-photo {
   display: block;
-  aspect-ratio: 396 / 326;
-  background: url("./care-cards.png") 2.03% 0 / 498.485% auto no-repeat;
+  aspect-ratio: 4 / 3;
+  background: url("./hospital-photos/patient-room.webp") center / cover no-repeat;
 }
-.hs .care-cards a:nth-child(2) .care-photo { background-position-x: 29.91%; }
-.hs .care-cards a:nth-child(3) .care-photo { background-position-x: 57.79%; }
-.hs .care-cards a:nth-child(4) .care-photo { background-position-x: 85.68%; }
 .hs .care-cards h3 {
   margin: 10% 8% 4%;
-  color: #2d2e34;
+  color: var(--navy);
   font-weight: 600;
   font-size: clamp(16px,1.95vw,28px);
   line-height: 1.22;

@@ -1,3 +1,4 @@
+import { patientDisplayName } from "./displayNames";
 import { post, useResource } from "./live";
 import { Data, Form, type Props } from "./workflow";
 
@@ -31,7 +32,7 @@ export function WorkflowTasks({ scope, revision, refresh }: Props) {
     <p className="muted">Record the result after completing a task.</p>
     <Data state={tasks}>{(rows) => rows.length ? <div className="workflow-rule-grid">{rows.map((row) =>
       <div key={row.id} className="panel">
-        <h3>{row.trigger}</h3><p>{row.patient} · V-{row.visit_id}</p>
+        <h3>{row.trigger}</h3><p>{patientDisplayName(row.patient)} · V-{row.visit_id}</p>
         <p className="muted">Due {new Date(row.due_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>
         {row.completed_at ? <p>Completed · {row.outcome}</p> : <Form label="Complete task"
           disabled={new Date(row.due_at).getTime() > Date.now()} submit={async (data) => {

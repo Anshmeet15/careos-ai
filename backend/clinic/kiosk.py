@@ -14,7 +14,8 @@ from rest_framework.response import Response
 
 from .access import facility_scope
 from .automation_queue import cancel_pending
-from .models import AuditEvent, CheckInPass, Department, RoleAssignment, Visit, WorkflowRule
+from .models import AuditEvent, CheckInPass, Department, Facility, RoleAssignment, Visit, WorkflowRule
+from .smart_opd import assign_token
 from .workflow import clean, event, visits_at
 
 Role = RoleAssignment.Role
@@ -101,6 +102,7 @@ def check_in(request, organization_id, facility_id):
     denied = {"detail": "Check-in could not be verified. Please see reception."}
     if not record:
         return Response(denied, status=400)
+    Facility.objects.select_for_update(no_key=True).get(pk=facility_id, organization_id=organization_id)
     visit = Visit.objects.select_for_update(of=("self",)).select_related("patient", "department").get(pk=record.visit_id)
     record.refresh_from_db()
     if (record.reference != data["reference"] or record.failed_attempts >= 5
@@ -116,6 +118,7 @@ def check_in(request, organization_id, facility_id):
             return Response(denied, status=400)
         visit.status, visit.checked_in_at = Visit.Status.WAITING, timezone.now()
         visit.save(update_fields=["status", "checked_in_at"])
+        assign_token(visit)
         cancel_pending(visit, WorkflowRule.Trigger.CONFIRMATION, WorkflowRule.Trigger.REMINDER)
         AuditEvent.objects.create(facility_id=facility_id, action="opd.kiosk_checked_in", subject_id=visit.pk)
     return Response({"token": f"V-{visit.pk}", "queue": visit.department.name})

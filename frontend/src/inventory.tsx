@@ -32,7 +32,7 @@ function MovementForm({ path, departments, refresh }: { path: string; department
   </Form>;
 }
 
-export function Inventory({ scope, departments, openPurchasing }: { scope: string; departments: Department[]; openPurchasing?: () => void }) {
+export function Inventory({ scope, departments }: { scope: string; departments: Department[] }) {
   const root = scope + "inventory/";
   const [revision, update] = useState(0);
   const [selected, select] = useState(0);
@@ -41,7 +41,6 @@ export function Inventory({ scope, departments, openPurchasing }: { scope: strin
   const refresh = () => update((value) => value + 1);
   const item = supplies.value?.find((row) => row.id === selected);
   return <>
-    {openPurchasing && <button className="action" onClick={openPurchasing}>Vendors and purchasing</button>}
     <div className="clinic-columns">
       <section className="panel">
         <h2>Supplies catalog</h2>

@@ -67,6 +67,18 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+  patient-automation:
+    logging: *local-logging
+    build:
+      context: ./backend
+      target: backend
+    env_file: .env.rebuild
+    networks: [default, private]
+    command: ["python", "manage.py", "run_patient_automation", "--watch"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
   frontend:
     logging: *local-logging
     build: ./frontend

@@ -1,16 +1,25 @@
 // Import approved images locally with esbuild. Keep unpublished content empty.
+import cardiologyPhoto from "./hospital-photos/department-cardiology.webp";
+import criticalCarePhoto from "./hospital-photos/hospital-ward.webp";
+import dermatologyPhoto from "./hospital-photos/department-dermatology.webp";
+import emergencyPhoto from "./hospital-photos/department-emergency.webp";
+import endocrinologyPhoto from "./hospital-photos/department-endocrinology.webp";
+import generalMedicinePhoto from "./hospital-photos/department-general-medicine.webp";
+import pediatricsPhoto from "./hospital-photos/department-pediatrics.webp";
+import radiologyPhoto from "./hospital-photos/department-radiology.webp";
+
 type Link = { label: string; href: string };
 type PublicBrand = {
   name?: string;
   logo?: string;
-  primary: string;
-  accent: string;
+  primary?: string;
+  accent?: string;
   banner?: string;
   building?: string;
   introduction?: string;
   about: [string, string][];
   statistics: [string, string][];
-  departments: Record<string, { description: string; image?: string; more?: string }>;
+  departments: Record<string, { description?: string; image?: string; imagePosition?: string; more?: string }>;
   facilities: { name: string; description: string; image: string; action: Link }[];
   testimonials: { quote: string; displayName: string; date: string; department: string; rating?: number }[];
   articles: { title: string; image: string; author: string; date: string; category: string; href: string }[];
@@ -26,8 +35,6 @@ type PublicBrand = {
 };
 
 export const brand: PublicBrand = {
-  primary: "#1d4ed8",
-  accent: "#ff8b50",
   about: [],
   statistics: [],
   facilities: [],
@@ -35,7 +42,19 @@ export const brand: PublicBrand = {
   articles: [],
   social: [],
   departments: {
-    "General Medicine": { description: "A place to start for general health concerns and follow-up visits.", more:"Request an outpatient consultation, arrange a follow-up or review previous reports with a doctor." },
+    Cardiology: { image: cardiologyPhoto, imagePosition: "90% 50%" },
+    "Critical Care": { image: criticalCarePhoto },
+    Dermatology: { image: dermatologyPhoto, imagePosition: "50% 30%" },
+    "Emergency Medicine": { image: emergencyPhoto, imagePosition: "66% 50%" },
+    Endocrinology: { image: endocrinologyPhoto },
+    "General Medicine": {
+      image: generalMedicinePhoto,
+      imagePosition: "70% 50%",
+      description: "A place to start for general health concerns and follow-up visits.",
+      more: "Request an outpatient consultation, arrange a follow-up or review previous reports with a doctor.",
+    },
+    Pediatrics: { image: pediatricsPhoto, imagePosition: "36% 50%" },
+    Radiology: { image: radiologyPhoto, imagePosition: "90% 50%" },
   },
   faqs: [
     ["How do I activate my patient account or recover access?", "Visit reception with identification. After verification, reception can recover your User ID and issue a one-time activation link to set a new password."],

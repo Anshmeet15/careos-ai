@@ -1,6 +1,8 @@
+import { facilityDisplayName, staffDisplayName } from "./displayNames";
 import { useEffect, useState } from "react";
 import { canOpenModule, crmGroups, crmModuleImages } from "./crmModules";
 import { Icon } from "./icons";
+import { CareOSMark } from "./branding";
 import { ClinicFlow, type ClinicPage } from "./workflow";
 import { Laboratory } from "./laboratory";
 import { ContactInbox } from "./contactInbox";
@@ -64,7 +66,7 @@ export function useResource<T>(path: string | null, revision = 0): Load<T> {
 }
 
 function Brand() {
-  return <div className="brand"><span className="brand-mark" aria-hidden="true" /><span>CareOS <em>AI</em></span></div>;
+  return <div className="brand"><CareOSMark onDark /><span>CareOS <em>AI</em></span></div>;
 }
 
 export function LiveApp({ launched, requireSignIn }: { launched: boolean; requireSignIn: boolean }) {
@@ -95,11 +97,9 @@ export function LiveApp({ launched, requireSignIn }: { launched: boolean; requir
   return <HospitalLanding initial={launched ? "staff" : undefined} />;
 }
 
-function locationSelection() {
+function locationPage(): ClinicPage {
   const page = window.location.hash.slice(1);
-  const equipment = /^equipment-issue-(\d+)-(\d+)$/.exec(page);
-  if (equipment) return {page: "equipment" as const, facility: Number(equipment[1]), intent: equipment[2]};
-  return {page: (!page || page === "home" ? "dashboard" : page) as ClinicPage, facility: undefined, intent: undefined};
+  return crmGroups.flatMap((group) => group.modules).find((module) => module.page === page)?.page ?? "dashboard";
 }
 
 const compactNavigation = "(max-width: 720px)";
@@ -116,8 +116,8 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
     return () => media.removeEventListener("change", update);
   }, []);
   const [toolQuery,filterTools]=useState("");
-  const [selected, setSelected] = useState<number | undefined>(() => locationSelection().facility);
-  const [navigation, navigate] = useState<{ page: ClinicPage; intent?: string }>(() => locationSelection());
+  const [selected, setSelected] = useState<number>();
+  const [navigation, navigate] = useState<{ page: ClinicPage; intent?: string }>(() => ({ page: locationPage() }));
   const [revision, refresh] = useState(0);
   const [dirty, setDirty] = useState(false);
   function leave() {
@@ -128,7 +128,7 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
   function open(page: ClinicPage, intent?: string) {
     if (page === navigation.page && intent === navigation.intent) return;
     if (leave()) {
-      if (page !== locationSelection().page || intent !== locationSelection().intent) window.history.pushState(null, "", `#${page}`);
+      if (page !== locationPage() || intent !== undefined) window.history.pushState(null, "", `#${page}`);
       navigate({ page, intent });
       window.scrollTo(0, 0);
       if (window.matchMedia(compactNavigation).matches) setCollapsed(true);
@@ -136,19 +136,18 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
   }
   useEffect(() => {
     function followLocation() {
-      const selection = locationSelection();
-      if (selection.page === navigation.page && selection.intent === navigation.intent && selection.facility === undefined) return;
+      const page = locationPage();
+      if (page === navigation.page && navigation.intent === undefined) return;
       if (dirty && !window.confirm("Discard the unsaved encounter draft?")) {
         window.history.pushState(null, "", `#${navigation.page}`);
         return;
       }
       setDirty(false);
-      if (selection.facility !== undefined) setSelected(selection.facility);
-      navigate(selection);
+      navigate({ page });
     }
     window.addEventListener("hashchange", followLocation);
     return () => window.removeEventListener("hashchange", followLocation);
-  }, [dirty, navigation.page]);
+  }, [dirty, navigation.page, navigation.intent]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
@@ -182,7 +181,6 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
       [module.page, module.label, module.icon, canOpenModule(module, roles)] as const),
   }));
   const links = groups.flatMap((group) => group.links);
-  const operations = groups.find((group) => group.label === "Operations tools")?.links.filter(([, , , allowed]) => allowed) ?? [];
   const page = links.some(([id, , , allowed]) => id === navigation.page && allowed) ? navigation.page : "dashboard";
   return <div className={`shell live-shell${collapsed ? " sidebar-collapsed" : ""}`}>
     <aside className="sidebar">
@@ -220,12 +218,12 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
             navigate({ page: "dashboard" });
           }}>
             {facilities.value?.map((option) => <option key={option.id} value={option.id}>
-              {option.organization} / {option.name}
+              {facilityDisplayName(option.organization)} / {facilityDisplayName(option.name)}
             </option>)}
           </select>
         </label>}
         <span className={status === "Local system ready" ? "preview-label" : "live-status"} role="status">{status}</span>
-        <span className="live-account">{username}</span>
+        <span className="live-account">{staffDisplayName(username)}</span>
         <button className="account" onClick={() => {
           if (leave()) {
             window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -250,7 +248,7 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
         {facilities.value?.length === 0 && <p role="status">No facility is assigned to this account.</p>}
         {facility && page === "dashboard" && isAdmin && !roles.includes("reception") && <div className="overview">
           <section className="panel live-panel">
-            <h2>{facility.name}</h2>
+            <h2>{facilityDisplayName(facility.name)}</h2>
             {workspace.value ? <>
               <h3>Departments</h3>
               {workspace.value.departments.length ? <ul>{workspace.value.departments.map(({ id, name }) =>
@@ -266,22 +264,14 @@ function FacilityDashboard({ username, status, error, signOut, busy }: {
         {scope && workspace.value && page === "lab-requests" && <LabRequestDesk key={scope} scope={scope} />}
         {scope && workspace.value && page === "contact-messages" && <ContactInbox key={scope} scope={scope} />}
         {scope && workspace.value && page === "pharmacy" && <Pharmacy key={scope + (navigation.intent ?? "")} scope={scope} visitId={navigation.intent} />}
-        {scope && workspace.value && page === "inventory" && <Inventory key={scope} scope={scope} departments={workspace.value.departments} openPurchasing={() => open("purchasing")} />}
-        {scope && workspace.value && page === "inpatient" && <Inpatient key={scope + (navigation.intent ?? "")} scope={scope} intent={navigation.intent} openHousekeeping={() => open("housekeeping")} />}
+        {scope && workspace.value && page === "inventory" && <Inventory key={scope} scope={scope} departments={workspace.value.departments} />}
+        {scope && workspace.value && page === "inpatient" && <Inpatient key={scope + (navigation.intent ?? "")} scope={scope} intent={navigation.intent} />}
         {scope && workspace.value && page === "insurance" && <Insurance key={scope + (navigation.intent ?? "")} scope={scope} intent={navigation.intent} />}
         {scope && workspace.value && page === "reports" && <Reports key={scope} scope={scope} departments={workspace.value.departments} />}
         {scope && page === "ambulance" && <AmbulanceDesk key={scope} scope={scope} />}
         {scope && workspace.value && !["ambulance", "audit", "laboratory", "lab-requests", "contact-messages", "pharmacy", "inventory", "inpatient", "insurance", "reports"].includes(page) && <ClinicFlow key={scope + page + (navigation.intent ?? "")}
           scope={scope} page={page} intent={navigation.intent} roles={roles} departments={workspace.value.departments}
           open={open} revision={revision} refresh={() => refresh((value) => value + 1)} leave={leave} setDirty={setDirty} />}
-        {page === "dashboard" && operations.length > 0 && <section className="panel operations-grid-panel" aria-label="Hospital operations tools">
-          <h2>Hospital operations tools</h2>
-          <div className="workflow-rule-grid">
-            {operations.map(([id, label, icon]) => <button className="action" key={id} onClick={() => open(id)}>
-              <Icon name={icon} />{label}
-            </button>)}
-          </div>
-        </section>}
         {scope && isAdmin && page === "dashboard" && <DashboardKpis key={scope} scope={scope} revision={revision} />}
         {isAdmin && page === "audit" && <section id="audit" className="panel queue live-panel">
           <h2>Recent Audit Activity</h2>
