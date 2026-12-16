@@ -37,6 +37,7 @@ jobs:
         run: vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"
 
       - name: Smoke test production routes
+        id: smoke
         shell: bash
         run: |
           for path in / /api/v1/health/ /api/v1/ready/; do
@@ -45,8 +46,17 @@ jobs:
             printf '%s HTTP %s\n' "$path" "$status"
             if [[ "$status" != "200" ]]; then
               awk '/^HTTP\// || tolower($1) ~ /^x-vercel-(id|error):$/ { sub(/\r$/, ""); print }' "$headers"
+              request_id=$(awk 'tolower($1) == "x-vercel-id:" { gsub(/\r/, ""); print $2 }' "$headers" | tail -n 1 | tr -cd '[:alnum:]:_-')
+              printf 'vercel_request_id=%s\n' "$request_id" >> "$GITHUB_OUTPUT"
               rm -f "$headers"
               exit 1
             fi
             rm -f "$headers"
           done
+
+      - name: Inspect this homepage request runtime log
+        if: always() && steps.smoke.outputs.vercel_request_id != ''
+        env:
+          VERCEL_REQUEST_ID: ${{ steps.smoke.outputs.vercel_request_id }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel logs runtime --environment production --query "requestId:\"${VERCEL_REQUEST_ID}\"" --since 10m --json --token="$VERCEL_TOKEN"
