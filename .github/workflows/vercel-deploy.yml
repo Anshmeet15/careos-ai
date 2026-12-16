@@ -40,9 +40,13 @@ jobs:
         shell: bash
         run: |
           for path in / /api/v1/health/ /api/v1/ready/; do
-            status=$(curl --silent --show-error --location --max-time 30 --output /dev/null --write-out '%{http_code}' "https://innovative-careos-ai.vercel.app${path}")
+            headers=$(mktemp)
+            status=$(curl --silent --show-error --location --max-time 30 --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "https://innovative-careos-ai.vercel.app${path}")
             printf '%s HTTP %s\n' "$path" "$status"
             if [[ "$status" != "200" ]]; then
+              awk '/^HTTP\// || tolower($1) ~ /^x-vercel-(id|error):$/ { sub(/\r$/, ""); print }' "$headers"
+              rm -f "$headers"
               exit 1
             fi
+            rm -f "$headers"
           done
