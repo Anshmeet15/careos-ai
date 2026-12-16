@@ -332,4 +332,5 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 
 - The Vercel production build passed the frontend container and failed when its Python runtime could not find `uv` on the GitHub Actions runner. Added the official `astral-sh/setup-uv` action before `vercel build`, pinned to its v10.4.2 commit, so Vercel's Python build can find uv in PATH.
 - The first hosted retry confirmed the fix: Vercel used uv 0.13.16 and completed `.vercel/output` in 30 seconds. Deployment then failed because `.vercelignore` excluded `backend/Dockerfile`, which Vercel needed while packaging the prebuilt service. Removed the Dockerfile and gateway config ignore rules so service build inputs remain available.
-- Workflow YAML structure and `git diff --check` verified locally. The next hosted deployment result is pending.
+- The next deployment completed successfully and assigned the production alias, but the user reports the homepage returns HTTP 500. This shell cannot resolve the public deployment hostname, so added status-only CI smoke checks for the homepage and backend health/readiness routes to verify actual production responses after deployment without logging response bodies.
+- Workflow YAML structure and `git diff --check` verified locally. The next hosted deployment smoke test is pending.
