@@ -120,6 +120,7 @@ For the standard environment use the [CI checks](.github/workflows/ci.yml) inclu
 
 ## Last verification and open items
 
+- 16 December 2026. Updated the Vercel frontend service to declare the container runtime and `frontend/Dockerfile` entrypoint. Vercel config validation and the frontend Docker image build passed.
 - 16 December 2026. Fixed CI startup and follow-on checks after the main/master merge. Joined the independent OPD automation and contact/ambulance migration branches, registered the retained model fields, and restored the portal workflow routes used by the merged frontend and tests. Isolated Docker Compose startup, Django check, migration drift check, all 91 backend tests, homepage, health, and readiness passed.
 - 16 December 2026. Moved the public Emergency button beside the hospital logo and removed its duplicate navigation link. Docker frontend build passed and the rebuilt frontend was deployed to the local Compose app.
 - 16 December 2026. Started Docker Desktop and rebuilt the local Compose images. Reused the existing `careos-rebuild` PostgreSQL volume and restored the ignored `.env.rebuild` from the stopped CareOS container configuration. All five Compose services reported healthy; `/api/v1/ready/` and the homepage returned HTTP 200. The app is available at `http://127.0.0.1:15175/`.
