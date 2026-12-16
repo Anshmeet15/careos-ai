@@ -1,0 +1,9 @@
+{
+  "name": "careos-ai",
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "workspaces": ["frontend"],
+  "devDependencies": {
+    "turbo": "^2.11.7"
+  }
+}

@@ -17,6 +17,7 @@ htmlcov/
 # Frontend dependencies and build outputs
 node_modules/
 dist/
+.turbo/
 coverage/
 
 # Local database and runtime data
