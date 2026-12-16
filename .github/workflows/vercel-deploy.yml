@@ -50,3 +50,22 @@ jobs:
             fi
             rm -f "$headers"
           done
+
+      - name: Smoke test staff login API
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://innovative-careos-ai.vercel.app"
+          cookies=$(mktemp)
+          session_body=$(mktemp)
+          login_body=$(mktemp)
+          trap 'rm -f "$cookies" "$session_body" "$login_body"' EXIT
+
+          session_status=$(curl --silent --show-error --max-time 30 --cookie-jar "$cookies" --cookie "$cookies" --output "$session_body" --write-out '%{http_code}' "$base/api/v1/auth/session/")
+          printf '/api/v1/auth/session/ HTTP %s\n' "$session_status"
+          if [[ "$session_status" != "200" ]]; then exit 1; fi
+          csrf=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["csrfToken"])' "$session_body")
+
+          login_status=$(curl --silent --show-error --max-time 30 --cookie-jar "$cookies" --cookie "$cookies" --header "Content-Type: application/json" --header "Origin: $base" --header "Referer: $base/" --header "X-CSRFToken: $csrf" --data '{"username":"__careos_deploy_smoke_invalid__","password":"synthetic-invalid-password","workspace":"staff"}' --output "$login_body" --write-out '%{http_code}' "$base/api/v1/auth/login/")
+          printf '/api/v1/auth/login/ synthetic credentials HTTP %s (expected 401)\n' "$login_status"
+          if [[ "$login_status" != "401" ]]; then exit 1; fi

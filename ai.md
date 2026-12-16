@@ -338,4 +338,8 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 
 - Updated the hospital website header with explicit local Poppins typography, a compact active navigation pill, subtle animated accent line, scroll compaction, icon-led account actions, and an animated accessible menu toggle. Respects reduced-motion preferences and keeps the emergency action beside the brand.
 - `git diff --check` passed. Local frontend build and visual browser check remain unverified because dependencies are absent (`npm ci` could not complete in this sandbox) and Docker Desktop's socket denied access.
+
+## Production staff login error - 16 December 2026
+
+- The user reported `The server request failed.` after staff login on the production site. Homepage, backend health and database readiness returned HTTP 200. Added a production smoke probe that uses CSRF and synthetic invalid credentials only, expecting the login endpoint's documented 401 response. It logs only HTTP statuses and does not output request or response bodies. Pending the GitHub run.
 - Workflow YAML structure and `git diff --check` verified locally. The next hosted deployment smoke test is pending.
