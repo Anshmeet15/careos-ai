@@ -27,11 +27,9 @@ from .finance import present
 from .laboratory import open_report, report_text
 from .models import (Admission, ArchiveIntake, AuditEvent, Bill, ChartEntry, ChartRevision, ClinicHours, Department,
                      EncounterInvoice, Enquiry, Facility, FollowUp, LabOrder, Patient, PatientPortalAccount,
-                     PatientConsent, PortalAccess, PortalBooking, PortalRequest, Prescription, ReleasedPrescription, RoleAssignment, TheatreBooking, Visit, WorkflowRule)
+                     PortalAccess, PortalBooking, PortalRequest, Prescription, RoleAssignment, TheatreBooking, Visit, WorkflowRule)
 from .private_upload import download as private_file, evidence_bytes
 from .patient_portal import account_for, active_doctors, contacts, PatientLoginThrottle, queue_status
-from .smart_opd import assign_token
-from .smart_notifications import phone_number
 from .workflow import bill_data, clean, conflict, doctor_name, event
 
 R = RoleAssignment.Role
@@ -210,7 +208,6 @@ def booking(request):
             visit.save(update_fields=["scheduled_at"])
         else:
             visit = Visit.objects.create(patient=p, doctor_id=uid, department_id=dept, scheduled_at=at)
-        assign_token(visit, confirm=True)
         schedule(f, visit, T.CONFIRMATION, T.REMINDER)
     PortalBooking.objects.create(visit=visit, origin_visit=origin, scheduled_at=visit.scheduled_at,
                                  key=data["key"], action=action)
@@ -378,19 +375,10 @@ def chart(request):
     f = p.facility
     state = PortalAccess.objects.get(account__patient=p)
     if request.method == "POST":
-        field = s.ChoiceField(["correction", "reminders", "whatsapp"]).run_validation(request.data.get("field"))
+        field = s.ChoiceField(["correction", "reminders"]).run_validation(request.data.get("field"))
         value = s.BooleanField().run_validation(request.data.get("value"))
-        if field == "whatsapp":
-            destination = phone_number(p.phone)
-            if value and (not destination or not PatientConsent.objects.filter(
-                patient=p, channel=PatientConsent.Channel.WHATSAPP, purpose=PatientConsent.Purpose.CARE, allowed=True,
-            ).exists()):
-                return conflict("Ask reception to verify your mobile number and record your WhatsApp consent.")
-            state.whatsapp_phone = destination if value else ""
-            state.save(update_fields=["whatsapp_phone"])
-        else:
-            setattr(state, field, value)
-            state.save(update_fields=[field])
+        setattr(state, field, value)
+        state.save(update_fields=[field])
         event(request, f, "portal." + field, state)
         return Response({"saved": True})
     visits = Visit.objects.filter(patient=p, department__facility=f).select_related("department", "doctor")
@@ -422,21 +410,15 @@ def chart(request):
     entries = ChartEntry.objects.filter(visit__patient=p, published=True).select_related("clinician", "followup", "theatre")
     requests = PortalRequest.objects.filter(enquiry__facility=f, enquiry__patient=p).select_related("enquiry", "doctor")
     inbox = [dict(id=r.enquiry_id, doctor=r.doctor.user_id if r.doctor else None, message=r.message,
-                  created=r.enquiry.created_at, closed=r.enquiry.completed_at, booked=bool(r.enquiry.appointment_id),
-                  preferred=r.preferred_at)
+                  created=r.enquiry.created_at, closed=r.enquiry.completed_at, booked=bool(r.enquiry.appointment_id))
              for r in requests.order_by("-pk")]
     event(request, f, "portal.chart_viewed", p)
     return Response(dict(requests=inbox, can_request=RoleAssignment.objects.filter(
                          facility=f, role=R.RECEPTION, user__is_active=True).exists(), patient=p.name, id=p.pk, phone=p.phone, branch=f.name, support=contacts(f),
                          reminders=state.reminders, correction=state.correction, asof=timezone.now(),
-                         whatsapp=bool(state.whatsapp_phone and state.whatsapp_phone == phone_number(p.phone)),
                          doctors=doctors, visits=appointments, stays=list(stays(p)), bills=bills,
                          queue=queue_status(p), reports=reports,
                          entries=[entry_data(r) for r in entries.order_by("-day")],
-                         prescriptions=list(ReleasedPrescription.objects.filter(visit__patient=p).order_by("-released_at")
-                                            .values("visit_id", "released_at")),
-                         followup_reminders=list(FollowUp.objects.filter(patient=p, visit__isnull=False, completed_at=None)
-                                                 .order_by("due_date").values("id", "visit_id", "due_date")),
                          medicines=list(medicines.values("visit_id", "medicine__name", "quantity", "instructions"))))
 
 
@@ -535,46 +517,3 @@ def callback(request):
     PortalRequest.objects.create(enquiry=row, doctor=doctor, message=message)
     event(request, f, "portal.enquiry", row)
     return Response({"id": row.pk})
-
-
-class AppointmentRequest(s.Serializer):
-    key = s.UUIDField()
-    doctor = s.IntegerField(min_value=1)
-    scheduled_at = s.DateTimeField()
-    origin = s.IntegerField(min_value=1, required=False)
-
-
-@never_cache
-@api_view(["POST"])
-@transaction.atomic
-def request_appointment(request):
-    patient = owner(request)
-    f = Facility.objects.select_for_update(no_key=True).get(pk=patient.facility_id)
-    data = clean(AppointmentRequest, request.data)
-    previous = PortalRequest.objects.filter(request_key=data["key"]).select_related("enquiry", "doctor").first()
-    if previous:
-        if (previous.enquiry.patient_id != patient.pk or previous.doctor.user_id != data["doctor"]
-                or previous.preferred_at != data["scheduled_at"]):
-            return conflict("Invalid retry.")
-        return Response({"id": previous.enquiry_id, "appointment": previous.enquiry.appointment_id})
-    doctor = one(active_doctors(f), user_id=data["doctor"])
-    rule = one(ClinicHours, assignment=doctor)
-    origin = one(Visit, pk=data["origin"], patient=patient) if data.get("origin") else None
-    if not allowed(f, doctor.user_id, rule.department_id, data["scheduled_at"], patient=True):
-        return conflict("Slot unavailable. Choose another time.")
-    existing = PortalRequest.objects.filter(
-        enquiry__patient=patient, enquiry__completed_at__isnull=True, doctor=doctor, preferred_at=data["scheduled_at"],
-    ).first()
-    if existing:
-        return Response({"id": existing.enquiry_id})
-    reception = RoleAssignment.objects.filter(facility=f, role=R.RECEPTION, user__is_active=True).order_by("pk").first()
-    if not reception:
-        return conflict("Reception is unavailable.")
-    enquiry = Enquiry.objects.create(
-        facility=f, patient=patient, name=patient.name, phone=patient.phone, source=Enquiry.Source.WEBSITE,
-        assignee=reception.user, due_date=timezone.localdate(timezone=IST), notes="Requested an OPD appointment.",
-    )
-    PortalRequest.objects.create(enquiry=enquiry, doctor=doctor, preferred_at=data["scheduled_at"],
-                                 request_key=data["key"], origin_visit=origin, message="Appointment request")
-    event(request, f, "portal.appointment_requested", enquiry)
-    return Response({"id": enquiry.pk}, status=201)
