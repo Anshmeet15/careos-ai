@@ -60,14 +60,17 @@
 .care-hub-shortcuts svg, .care-hub-tiles svg { flex: none; width: 23px; height: 23px; color: var(--primary); }
 .hs .care-hub-shortcuts a:hover, .hs .care-hub-tiles a:hover { background: #eef5ff; border-color: #b8cef5; text-decoration: none; }
 .hs .care-services { padding-block: clamp(28px, 4vw, 52px); }
+.hs .care-services > .hs-wrap {
+  width: min(96%, 1700px);
+}
 .hs .care-services .care-hub-panel { background: transparent; border: 0; padding: 0; }
 .hs .care-home-dark .care-hub-title h2 { color: #f0f5ff; }
 .hs .care-hub-panel { min-width: 0; border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: #fff; }
 .care-hub-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .hs .care-hub-title h2 { font-size: clamp(17px, 1.65vw, 22px); line-height: 1.2; margin: 0; padding-inline-start: 8px; border-inline-start: 3px solid var(--primary); }
 .care-hub-title a { flex: none; font-size: 12px; font-weight: 700; color: var(--primary); }
-.hs .care-hub-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr)); gap: 8px; }
-.hs .care-hub-tiles a { min-height: 74px; flex-direction: column; background: #f8fbff; }
+.hs .care-hub-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.hs .care-hub-tiles a { min-height: 86px; flex-direction: column; background: #f8fbff; }
 .hs .care-services .care-hub-tiles a { background: #20365f; border-color: #496087; color: #f0f5ff; }
 .hs .care-services .care-hub-tiles a:hover { background: #2b4574; border-color: #8db5ff; }
 .hs .care-services .care-hub-tiles svg { color: #a7c7ff; }
