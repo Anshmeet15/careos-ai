@@ -120,6 +120,7 @@ For the standard environment use the [CI checks](.github/workflows/ci.yml) inclu
 
 ## Last verification and open items
 
+- 16 December 2026. Updated the Vercel frontend service to declare the container runtime and `frontend/Dockerfile` entrypoint. Vercel config validation and the frontend Docker image build passed.
 - 16 December 2026. Fixed CI startup and follow-on checks after the main/master merge. Joined the independent OPD automation and contact/ambulance migration branches, registered the retained model fields, and restored the portal workflow routes used by the merged frontend and tests. Isolated Docker Compose startup, Django check, migration drift check, all 91 backend tests, homepage, health, and readiness passed.
 - 16 December 2026. Moved the public Emergency button beside the hospital logo and removed its duplicate navigation link. Docker frontend build passed and the rebuilt frontend was deployed to the local Compose app.
 - 16 December 2026. Started Docker Desktop and rebuilt the local Compose images. Reused the existing `careos-rebuild` PostgreSQL volume and restored the ignored `.env.rebuild` from the stopped CareOS container configuration. All five Compose services reported healthy; `/api/v1/ready/` and the homepage returned HTTP 200. The app is available at `http://127.0.0.1:15175/`.
@@ -326,3 +327,10 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 - Registered smart OPD, notification, prescription and follow-up models and restored their API routes alongside the existing facility-scoped workflow endpoints. Added public doctor slot lookup, reception callback routing, video department/slot validation, and public-directory profile bios without weakening facility boundaries.
 - Added migration 0038 for model default alignment and configured WhatsApp automation to remain explicitly disabled (`CAREOS_WHATSAPP_PROVIDER=off`) until a reviewed provider is configured. No patient data, credentials or external API keys were added.
 - Local Docker verification: `python manage.py migrate --noinput`, `makemigrations --check --dry-run`, `python manage.py check`, and all 91 Django clinic tests passed. Backend health and readiness returned `ok`; backend, PostgreSQL, Redis, worker, frontend and patient-automation containers were running.
+
+## Vercel deployment workflow uv setup - 16 December 2026
+
+- The Vercel production build passed the frontend container and failed when its Python runtime could not find `uv` on the GitHub Actions runner. Added the official `astral-sh/setup-uv` action before `vercel build`, pinned to its v10.4.2 commit, so Vercel's Python build can find uv in PATH.
+- The first hosted retry confirmed the fix: Vercel used uv 0.13.16 and completed `.vercel/output` in 30 seconds. Deployment then failed because `.vercelignore` excluded `backend/Dockerfile`, which Vercel needed while packaging the prebuilt service. Removed the Dockerfile and gateway config ignore rules so service build inputs remain available.
+- The next deployment completed successfully and assigned the production alias, but the user reports the homepage returns HTTP 500. The hosted smoke check confirmed `/` returns 500 before backend checks ran. Added Vercel request-ID/error headers to the failure output (without response bodies or cookies) to narrow down the runtime error on the next run.
+- Workflow YAML structure and `git diff --check` verified locally. The next hosted deployment smoke test is pending.
