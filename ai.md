@@ -327,3 +327,8 @@ Verification passed with npm run build, Django check, makemigrations --check --d
 - Registered smart OPD, notification, prescription and follow-up models and restored their API routes alongside the existing facility-scoped workflow endpoints. Added public doctor slot lookup, reception callback routing, video department/slot validation, and public-directory profile bios without weakening facility boundaries.
 - Added migration 0038 for model default alignment and configured WhatsApp automation to remain explicitly disabled (`CAREOS_WHATSAPP_PROVIDER=off`) until a reviewed provider is configured. No patient data, credentials or external API keys were added.
 - Local Docker verification: `python manage.py migrate --noinput`, `makemigrations --check --dry-run`, `python manage.py check`, and all 91 Django clinic tests passed. Backend health and readiness returned `ok`; backend, PostgreSQL, Redis, worker, frontend and patient-automation containers were running.
+
+## Vercel deployment workflow uv setup - 16 December 2026
+
+- The Vercel production build passed the frontend container and failed when its Python runtime could not find `uv` on the GitHub Actions runner. Added the official `astral-sh/setup-uv` action before `vercel build`, pinned to its v10.4.2 commit, so Vercel's Python build can find uv in PATH.
+- Workflow YAML structure and `git diff --check` verified locally. The hosted production build result is pending the GitHub Actions run for this commit.
