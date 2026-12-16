@@ -5,7 +5,7 @@
     "backend": { "root": "backend/", "entrypoint": "config.wsgi:application" },
     "frontend": {
       "root": "frontend/",
-      "framework": null,
+      "framework": "vite",
       "buildCommand": "npm run build",
       "outputDirectory": "dist"
     }
